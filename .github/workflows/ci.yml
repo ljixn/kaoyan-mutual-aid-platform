@@ -19,6 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+          cache: maven
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -30,7 +31,10 @@ jobs:
           npm ci
           npm run build
       - name: Run unit and MySQL integration tests
-        run: mvn -B -f postgraduate_mutual_platform/pom.xml verify
+        # Maven Central occasionally rate-limits shared runners (HTTP 429). Retry once after a pause.
+        run: |
+          MVN="mvn -B -s .github/maven-settings.xml -f postgraduate_mutual_platform/pom.xml"
+          $MVN verify || { echo "::warning::first attempt failed, retrying in 60s"; sleep 60; $MVN verify; }
 
   frontend-check:
     name: Frontend lint and build
@@ -59,7 +63,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Start a clean database and application
-        run: docker compose up --detach --build --wait
+        # The image build downloads Maven deps too; retry once on transient 429.
+        run: |
+          docker compose up --detach --build --wait || { echo "::warning::first attempt failed, retrying in 60s"; sleep 60; docker compose up --detach --build --wait; }
       - name: Verify health, both UIs and demo login
         run: sh scripts/smoke-test.sh
       - name: Show application logs on failure

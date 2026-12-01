@@ -7,12 +7,13 @@ RUN npm run build
 
 FROM maven:3.9.9-eclipse-temurin-8 AS backend-build
 WORKDIR /build
+ENV MAVEN_OPTS="-Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.interval=2000"
 COPY postgraduate_mutual_platform/pom.xml postgraduate_mutual_platform/pom.xml
-RUN mvn -f postgraduate_mutual_platform/pom.xml -DskipTests dependency:go-offline
+RUN mvn -B -f postgraduate_mutual_platform/pom.xml -DskipTests dependency:go-offline
 COPY postgraduate_mutual_platform/ postgraduate_mutual_platform/
 COPY --from=frontend-build /build/postgraduate_mutual_platform/src/main/resources/static/backend/ \
     postgraduate_mutual_platform/src/main/resources/static/backend/
-RUN mvn -f postgraduate_mutual_platform/pom.xml -DskipTests package
+RUN mvn -B -f postgraduate_mutual_platform/pom.xml -DskipTests package
 
 FROM eclipse-temurin:8-jre
 WORKDIR /app
