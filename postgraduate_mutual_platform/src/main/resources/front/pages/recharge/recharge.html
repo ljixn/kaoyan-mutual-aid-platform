@@ -3,7 +3,7 @@
 <html>
 	<head>
 		<meta charset="utf-8">
-		<title>充值</title>
+		<title>测试充值</title>
 		<link rel="stylesheet" href="../../layui/css/layui.css">
 		<!-- 样式 -->
 		<link rel="stylesheet" href="../../css/style.css" />
@@ -68,7 +68,8 @@
 					</div>
 				</div>
 				<button style="margin-left: 20px;width:860px;height: 40px;line-height: 40px;" class="layui-btn btn-submit btn-theme"
-				 lay-submit lay-filter="*">确认支付</button>
+				 lay-submit lay-filter="*">确认测试充值</button>
+			<p style="margin:20px;color:#a94442;">仅用于开发测试，未连接真实支付渠道；需由服务端显式开启 DEMO_RECHARGE_ENABLED。</p>
 			</form>
 
 		</div>
@@ -129,9 +130,8 @@
 					// 添加金额
 					data = data.field;
 					console.log(data);
-					vue.user.money = Number(vue.user.money) + Number(data.money);
-					http.requestJson(`${table}/update`, 'post', vue.user, function(data) {
-						layer.msg('充值成功', {
+					http.requestJson('account/recharge', 'post', {amount: Number(data.money)}, function(data) {
+						layer.msg('测试充值成功', {
 							time: 2000,
 							icon: 6
 						}, function() {

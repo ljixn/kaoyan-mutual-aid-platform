@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qing.dao.OrderCheckoutDao">
+
+    <insert id="insertOrder" parameterType="com.qing.entity.OrdersEntity">
+        INSERT INTO `order` (id, order_id, table_name, user_id, user_name, phone, good_id, good_name,
+            picture, quantity, total_price, price, status, detail_address, created_time, del_flag,
+            idempotency_key, payment_method, address_id)
+        VALUES (#{id}, #{orderId}, #{tableName}, #{userId}, #{userName}, #{phone}, #{goodId}, #{goodName},
+            #{picture}, #{quantity}, #{totalPrice}, #{price}, #{status}, #{detailAddress}, #{createdTime}, #{delFlag},
+            #{idempotencyKey}, #{paymentMethod}, #{addressId})
+    </insert>
+
+    <select id="findByIdempotencyKey" resultType="com.qing.entity.OrdersEntity">
+        SELECT * FROM `order` WHERE user_id = #{userId} AND idempotency_key = #{key}
+    </select>
+
+    <select id="findOrderById" resultType="com.qing.entity.OrdersEntity">
+        SELECT * FROM `order` WHERE id = #{id} AND del_flag = '1'
+    </select>
+
+    <select id="findSellerPaidOrders" resultType="com.qing.entity.OrdersEntity">
+        SELECT o.* FROM `order` o JOIN commodity c ON o.good_id = c.id
+        WHERE o.table_name = 'commodity' AND o.status = '已支付' AND o.del_flag = '1' AND c.created_by = #{sellerId}
+        <if test="tableName == 'material'">AND 1 = 0</if>
+        UNION ALL
+        SELECT o.* FROM `order` o JOIN material m ON o.good_id = m.id
+        WHERE o.table_name = 'material' AND o.status = '已支付' AND o.del_flag = '1' AND m.created_by = #{sellerId}
+        <if test="tableName == 'commodity'">AND 1 = 0</if>
+        ORDER BY created_time DESC
+    </select>
+
+    <update id="deleteOrder">
+        UPDATE `order` SET del_flag = '0' WHERE id = #{id} AND user_id = #{userId}
+            AND status IN ('待支付', '未支付', '已取消')
+    </update>
+
+    <select id="findOwnedAddress" resultType="com.qing.entity.AddressEntity">
+        SELECT * FROM address WHERE id = #{id} AND user_id = #{userId} AND del_flag = '1'
+    </select>
+
+    <select id="findCommodityForUpdate" resultType="com.qing.entity.CommodityEntity">
+        SELECT * FROM commodity WHERE id = #{id} AND del_flag = '1' FOR UPDATE
+    </select>
+
+    <select id="findMaterialForUpdate" resultType="com.qing.entity.MaterialEntity">
+        SELECT * FROM material WHERE id = #{id} AND del_flag = '1' FOR UPDATE
+    </select>
+
+    <select id="findStudentForUpdate" resultType="com.qing.entity.StudentEntity">
+        SELECT * FROM student WHERE id = #{id} AND del_flag = '1' FOR UPDATE
+    </select>
+
+    <select id="findTeacherForUpdate" resultType="com.qing.entity.TeacherEntity">
+        SELECT * FROM teacher WHERE id = #{id} AND del_flag = '1' FOR UPDATE
+    </select>
+
+    <update id="debitStudent">
+        UPDATE student SET money = money - #{amount}
+        WHERE id = #{id} AND money IS NOT NULL AND money &gt;= #{amount}
+    </update>
+
+    <update id="debitTeacher">
+        UPDATE teacher SET money = money - #{amount}
+        WHERE id = #{id} AND money IS NOT NULL AND money &gt;= #{amount}
+    </update>
+
+    <update id="creditStudent">
+        UPDATE student SET money = COALESCE(money, 0) + #{amount} WHERE id = #{id}
+    </update>
+
+    <update id="creditTeacher">
+        UPDATE teacher SET money = COALESCE(money, 0) + #{amount} WHERE id = #{id}
+    </update>
+
+    <update id="deductCommodityStock">
+        UPDATE commodity SET stock = stock - #{quantity}
+        WHERE id = #{id} AND status = '通过' AND stock &gt;= #{quantity}
+    </update>
+
+    <update id="deductMaterialStock">
+        UPDATE material SET stock = stock - #{quantity}, down_num = COALESCE(down_num, 0) + #{quantity}
+        WHERE id = #{id} AND status = '通过' AND stock &gt;= #{quantity}
+    </update>
+
+    <update id="restoreCommodityStock">
+        UPDATE commodity SET stock = stock + #{quantity},
+            status = CASE WHEN status = '已购买' THEN '通过' ELSE status END WHERE id = #{id}
+    </update>
+
+    <update id="restoreMaterialStock">
+        UPDATE material SET stock = stock + #{quantity},
+            status = CASE WHEN status = '已购买' THEN '通过' ELSE status END WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE `order` SET status = #{targetStatus},
+            payment_method = CASE
+                WHEN #{targetStatus} IN ('已支付', '已发货', '已完成') THEN 'SIMULATED_BALANCE'
+                WHEN #{targetStatus} = '已退款' THEN 'SIMULATED_REFUND'
+                ELSE payment_method END
+        WHERE id = #{id} AND status = #{previousStatus}
+    </update>
+
+    <update id="updateAddress">
+        UPDATE `order` SET phone = #{phone}, detail_address = #{detailAddress}
+        WHERE id = #{id} AND user_id = #{userId} AND status = #{previousStatus}
+    </update>
+
+    <update id="markSoldOutCommodity">
+        UPDATE commodity SET status = '已购买' WHERE id = #{id} AND stock = 0 AND status = '通过'
+    </update>
+
+    <update id="markSoldOutMaterial">
+        UPDATE material SET status = '已购买' WHERE id = #{id} AND stock = 0 AND status = '通过'
+    </update>
+</mapper>

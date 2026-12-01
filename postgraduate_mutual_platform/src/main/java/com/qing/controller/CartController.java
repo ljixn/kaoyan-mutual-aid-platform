@@ -13,11 +13,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.text.SimpleDateFormat;
-import java.util.Arrays;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.Map;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.*;
+import com.qing.service.ProductOrderService;
+import javax.validation.Valid;
 
 
 @RestController
@@ -26,13 +27,23 @@ public class CartController {
     @Autowired
     private CartService cartService;
 
+    @Autowired
+    private OwnershipService ownershipService;
+
+    @Autowired
+    private ProductOrderService productOrderService;
+
     /**
      * 前端列表
      */
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params,CartEntity cart, HttpServletRequest request){
+        Map<String, Object> safeParams = RequestQuery.sanitize(params, "goodName", "tableName");
+        if (!CurrentUser.isAdmin(request)) {
+            cart.setUserId(CurrentUser.id(request));
+        }
         EntityWrapper<CartEntity> ew = new EntityWrapper<CartEntity>();
-		PageUtils page = cartService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, cart), params), params));
+		PageUtils page = cartService.queryPage(safeParams, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, cart), safeParams), safeParams));
         return R.ok().put("data", page);
     }
 
@@ -41,8 +52,8 @@ public class CartController {
      * 前端详情
      */
     @RequestMapping("/detail/{id}")
-    public R detail(@PathVariable("id") String id){
-        CartEntity cart = cartService.selectById(id);
+    public R detail(@PathVariable("id") Long id, HttpServletRequest request){
+        CartEntity cart = cart(id, request);
         return R.ok().put("data", cart);
     }
     
@@ -51,9 +62,17 @@ public class CartController {
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody CartEntity cart, HttpServletRequest request){
-    	cart.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
-    	cart.setUserId((Long)request.getSession().getAttribute("userId"));
+    public R save(@Valid @RequestBody ResourceRequest.Cart requestBody, HttpServletRequest request){
+        ProductOrderService.Product product = productOrderService.requireProduct(requestBody.getTableName(), requestBody.getGoodId());
+        CartEntity cart = new CartEntity();
+        cart.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
+        cart.setUserId(CurrentUser.id(request));
+        cart.setTableName(requestBody.getTableName());
+        cart.setGoodId(requestBody.getGoodId());
+        cart.setGoodName(product.getName());
+        cart.setPrice(product.getPrice());
+        cart.setPicture(product.getPicture());
+        cart.setQuantity(requestBody.getQuantity());
         cart.setAddTime(new Date());
         cartService.insert(cart);
         return R.ok();
@@ -64,8 +83,9 @@ public class CartController {
      * 修改
      */
     @RequestMapping("/update")
-    public R update(@RequestBody CartEntity cart, HttpServletRequest request){
-        cart.setAddTime(new Date());
+    public R update(@Valid @RequestBody ResourceRequest.Cart requestBody, HttpServletRequest request){
+        CartEntity cart = cart(requestBody.getId(), request);
+        cart.setQuantity(requestBody.getQuantity());
         cartService.updateById(cart);
         return R.ok();
     }
@@ -75,9 +95,17 @@ public class CartController {
      * 删除
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        cartService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids requestBody, HttpServletRequest request){
+        ownershipService.requireOwned("cart", requestBody.getIds(), request);
+        cartService.deleteBatchIds(requestBody.getIds());
         return R.ok();
+    }
+
+    private CartEntity cart(Long id, HttpServletRequest request) {
+        ownershipService.requireOwned("cart", id, request);
+        CartEntity cart = cartService.selectById(id);
+        if (cart == null) throw new ApiException(404, "购物车记录不存在");
+        return cart;
     }
 
 }

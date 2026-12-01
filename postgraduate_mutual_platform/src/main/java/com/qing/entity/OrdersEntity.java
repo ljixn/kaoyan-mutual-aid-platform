@@ -14,7 +14,7 @@ import java.util.Date;
 
 
 @Data
-@TableName("orders")
+@TableName("order")
 public class OrdersEntity<T> implements Serializable {
 	private static final long serialVersionUID = 1L;
 
@@ -94,6 +94,10 @@ public class OrdersEntity<T> implements Serializable {
 	 */
 					
 	private String status;
+
+	public String getStatus() {
+		return com.qing.domain.OrderStatus.fromStoredLabel(status).label();
+	}
 	
 	/**
 	 * 地址
@@ -109,6 +113,12 @@ public class OrdersEntity<T> implements Serializable {
 	private String delFlag;
 
 	private String link;
+
+	private String idempotencyKey;
+
+	private String paymentMethod;
+
+	private Long addressId;
 
 
 }

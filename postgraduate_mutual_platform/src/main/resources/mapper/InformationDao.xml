@@ -6,19 +6,24 @@
 	<!-- 可根据自己的需求，是否要使用 -->
     <resultMap type="com.qing.entity.InformationEntity" id="InformationMap">
         <result property="title" column="title"/>
-        <result property="categoryName" column="categoryName"/>
+        <result property="categoryName" column="category_name"/>
         <result property="picture" column="picture"/>
         <result property="content" column="content"/>
-        <result property="publishTime" column="publishTime"/>
-        <result property="clickTime" column="clickTime"/>
-        <result property="clickNum" column="clickNum"/>
+        <result property="publishTime" column="publish_time"/>
+        <result property="clickNum" column="click_num"/>
+        <result property="createdTime" column="created_time"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="updatedTime" column="updated_time"/>
+        <result property="status" column="status"/>
+        <result property="delFlag" column="del_flag"/>
     </resultMap>
 
 
 	<select id="selectListView"
 			resultType="com.qing.entity.view.InformationView" >
 
-		SELECT  information.* FROM information  information
+		SELECT  information.* FROM information
 		<where> 1=1 ${ew.sqlSegment}</where>
 	</select>
 

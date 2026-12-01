@@ -9,6 +9,10 @@ import com.qing.service.DiscussExperienceService;
 import com.qing.service.DiscussInformationService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.*;
+import com.qing.service.InformationService;
+import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +29,12 @@ public class DiscussInformationController {
     @Autowired
     private DiscussInformationService discussInformationService;
 
+    @Autowired
+    private InformationService informationService;
+
+    @Autowired
+    private HtmlSanitizer htmlSanitizer;
+
     /**
      * 前端列表
      */
@@ -40,8 +50,14 @@ public class DiscussInformationController {
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody DiscussInformationEntity discussInformationEntity, HttpServletRequest request){
+    public R save(@Valid @RequestBody ResourceRequest.Comment requestBody, HttpServletRequest request){
+        Long userId = CurrentUser.id(request);
+        if (informationService.selectById(requestBody.getRefid()) == null) throw new ApiException(404, "资讯不存在");
+        DiscussInformationEntity discussInformationEntity = new DiscussInformationEntity();
+        discussInformationEntity.setRefid(requestBody.getRefid());
+        discussInformationEntity.setContent(htmlSanitizer.plainText(requestBody.getContent()));
         discussInformationEntity.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
+        discussInformationEntity.setUserId(userId);
         discussInformationEntity.setAddTime(new Date());
         discussInformationService.insert(discussInformationEntity);
         return R.ok();

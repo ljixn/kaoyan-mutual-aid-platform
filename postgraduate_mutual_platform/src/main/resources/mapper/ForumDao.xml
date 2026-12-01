@@ -7,7 +7,6 @@
     <resultMap type="com.qing.entity.ForumEntity" id="forumMap">
         <result property="title" column="title"/>
         <result property="content" column="content"/>
-        <result property="type" column="type"/>
         <result property="createdTime" column="createdTime"/>
         <result property="parentId" column="parentId"/>
         <result property="createdBy" column="createdBy"/>

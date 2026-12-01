@@ -1,139 +1,124 @@
-
-layui.define(['jquery', 'layer'], function(exports) { //提示：模块也可以依赖其它模块，如：layui.define('layer', callback);
+layui.define(['jquery', 'layer'], function(exports) {
 	"use strict";
-	var jquery = layui.jquery,
-		layer = layui.layer,
-		        baseurl = "http://localhost:8080/postgraduate/";
-        	var http = {
-		        domain : "http://localhost:8080/postgraduate/",
-        		baseurl: baseurl,
-		/**
-		 * 获取传递参数值(修改支持中文)
-		 */
-		getParam: function(name) {
-			var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
-			var r = window.location.search.substr(1).match(reg);
-			if (r != null)
-				return decodeURI(r[2]); //对参数进行decodeURI解码
-			return null;
-		},
-		request: function(url, type, data, callback) {
-			//loading层
-			var index = layer.load(1, {
-				shade: [0.1, '#fff'] //0.1透明度的白色背景
-			});
-			url = baseurl + url;
-			data['t'] = jquery.now();
-			jquery.ajax({
-				url: url,
-				beforeSend: function(request) {
-					request.setRequestHeader("Token", localStorage.getItem("Token"));
-				},
-				contentType: 'application/x-www-form-urlencoded',
-				data: data,
-				dataType: 'json',
-				xhrFields:{
-					withCredentials:true
-				},
-				type: type,
-				success: function(result, status, xhr) {
-					if (result.code == 0) {
-						callback(result);
-					} else if (result.code == 401) {
-						window.parent.location.href = '../login/login.html';
-					} else {
-						layer.msg(result.msg, {
-							time: 2000,
-							icon: 5
-						})
-					}
-					layer.close(index);
-				},
-				error: function(xhr, status, error) {
-					console.log(xhr, status, error)
-					layer.msg("请求接口失败", {
-						time: 2000,
-						icon: 5
-					})
-					layer.close(index);
-				}
-			});
-		},
 
+	var jquery = layui.jquery;
+	var layer = layui.layer;
+	var baseurl = window.FRONT_API_BASE || '/postgraduate/';
+	var redirecting = false;
+	var lastError = '';
 
-		requestJson: function(url, type, data, callback) {
-			//loading层
-			var index = layer.load(1, {
-				shade: [0.1, '#fff'] //0.1透明度的白色背景
-			});
-			url = baseurl + url;
-			var params = null;
-			data['t'] = jquery.now();
-			if (data) {
-				params = JSON.stringify(data);
+	function notify(message) {
+		if (!message || message === lastError) return;
+		lastError = message;
+		layer.msg(message, { time: 2000, icon: 5 }, function() {
+			lastError = '';
+		});
+	}
+
+	function loginUrl() {
+		return (window.FRONT_BASE || '/postgraduate/front/') + 'pages/login/login.html';
+	}
+
+	function redirectToLogin() {
+		if (redirecting) return;
+		redirecting = true;
+		['Token', 'role', 'userTable', 'sessionTable', 'account', 'userId', 'userName', 'iframeUrl']
+			.forEach(function(key) { localStorage.removeItem(key); });
+		notify('登录已过期，请重新登录');
+		setTimeout(function() {
+			var topWindow = window.top;
+			if (topWindow !== window && /\/front\/index\.html$/.test(topWindow.location.pathname)) {
+				topWindow.location.href = loginUrl();
+			} else {
+				window.location.href = loginUrl();
 			}
-			jquery.ajax({
-				url: url,
-				beforeSend: function(request) {
-					request.setRequestHeader("Token", localStorage.getItem("Token"));
-				},
-				contentType: 'application/json',
-				data: params,
-				dataType: 'json',
-				type: type,
-				success: function(result, status, xhr) {
-					if (result.code == 0) {
-						callback(result);
-					} else if (result.code == 401) {
-						window.parent.location.href = '../login/login.html';
-					} else {
-						layer.msg(result.msg, {
-							time: 2000,
-							icon: 5
-						})
-					}
-					layer.close(index);
-				},
-				error: function(xhr, status, error) {
-					console.log(xhr, status, error)
-					layer.msg("请求接口失败", {
-						time: 2000,
-						icon: 5
-					})
-					layer.close(index);
-				},
+		}, 500);
+	}
+
+	function errorMessage(xhr) {
+		if (xhr.status === 0) return '无法连接服务器，请确认后端已启动';
+		if (xhr.status === 401) return '登录已过期，请重新登录';
+		if (xhr.status === 403) return '没有权限执行此操作';
+		var response = xhr.responseJSON;
+		if (!response && xhr.responseText) {
+			try { response = JSON.parse(xhr.responseText); } catch (ignore) {}
+		}
+		return response && (response.msg || response.message) || '请求失败（' + xhr.status + '），请稍后重试';
+	}
+
+	function handleError(result, errorCallback) {
+		var code = result && Number(result.code);
+		if (code === 401 || (result && result.status === 401)) {
+			redirectToLogin();
+		} else {
+			notify(result && (result.msg || result.message) || errorMessage(result) || '请求失败，请稍后重试');
+		}
+		if (errorCallback) errorCallback(result);
+	}
+
+	function send(options) {
+		var data = options.data || {};
+		if (options.formData && data && typeof data === 'object') data.t = jquery.now();
+		var loading = layer.load(1, { shade: [0.1, '#fff'] });
+		var request = {
+			url: baseurl + options.url,
+			type: options.type,
+			data: data,
+			dataType: 'json',
+			contentType: options.contentType,
+			xhrFields: { withCredentials: true },
+			beforeSend: function(xhr) {
+				var token = localStorage.getItem('Token');
+				if (token) xhr.setRequestHeader('Token', token);
+			},
+			success: function(result) {
+				if (result && Number(result.code) === 401) {
+					redirectToLogin();
+					if (options.errorCallback) options.errorCallback(result);
+				} else if (result && Number(result.code) === 0) {
+					if (options.callback) options.callback(result);
+				} else {
+					handleError(result, options.errorCallback);
+				}
+			},
+			error: function(xhr) {
+				if (xhr.status === 401) redirectToLogin();
+				else notify(errorMessage(xhr));
+				if (options.errorCallback) options.errorCallback(xhr);
+			},
+			complete: function() { layer.close(loading); }
+		};
+		return jquery.ajax(request);
+	}
+
+	var http = {
+		getParam: function(name) {
+			var reg = new RegExp('(^|&)' + name + '=([^&]*)(&|$)');
+			var result = window.location.search.substr(1).match(reg);
+			return result == null ? null : decodeURIComponent(result[2]);
+		},
+		request: function(url, type, data, callback, errorCallback) {
+			return send({
+				url: url, type: type, data: data || {}, callback: callback,
+				errorCallback: errorCallback, contentType: 'application/x-www-form-urlencoded', formData: true
 			});
 		},
-		upload: function(file, fileName, callback) {
-			var url = baseurl + "file/upload";
+		requestJson: function(url, type, data, callback, errorCallback) {
+			return send({
+				url: url, type: type, data: data ? JSON.stringify(data) : null, callback: callback,
+				errorCallback: errorCallback, contentType: 'application/json'
+			});
+		},
+		upload: function(file, fileName, callback, errorCallback) {
 			var formData = new FormData();
 			formData.append('file', file);
 			formData.append('fileName', fileName);
-			jquery.ajax({
-				url: url,
-				/*接口域名地址*/
-				type: 'post',
-				data: formData,
-				headers: {
-					"Token": localStorage.getItem("Token")
-				}, //添加请求头部
-				contentType: false,
-				processData: false,
-				success: function(res) {
-					if (res.code == 0) {
-						callback(res);
-					} else if (res.code == 401) {
-						window.parent.location.href = '../login/login.html';
-					} else {
-						layer.msg(res.msg, {
-							time: 2000,
-							icon: 5
-						})
-					}
-				}
-			})
+			return send({
+				url: 'file/upload', type: 'post', data: formData, callback: callback,
+				errorCallback: errorCallback, contentType: false
+			});
 		}
-	}
-	//输出接口
+	};
+
 	exports('http', http);
 });

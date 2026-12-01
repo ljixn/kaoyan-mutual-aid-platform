@@ -1,9 +1,9 @@
 package com.qing.controller;
 
-
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
 import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
+import com.qing.config.UploadStorage;
 import com.qing.entity.ConfigEntity;
 import com.qing.entity.EIException;
 import com.qing.service.ConfigService;
@@ -14,91 +14,89 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.ResourceUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Date;
+import com.qing.config.UploadPolicy;
+import com.qing.security.ApiException;
+import com.qing.security.CurrentUser;
+import org.springframework.http.CacheControl;
 
 /**
  * 上传文件映射表
  */
 @RestController
 @RequestMapping("file")
-@SuppressWarnings({"unchecked","rawtypes"})
+@SuppressWarnings({"unchecked", "rawtypes"})
 public class FileController {
 
-	@Autowired
+    @Autowired
     private ConfigService configService;
-	/**
-	 * 上传文件
-	 */
-	@IgnoreAuth
-	@RequestMapping("/upload")
-	public R upload(@RequestParam("file") MultipartFile file, String type) throws Exception {
-		if (file.isEmpty()) {
-			throw new EIException("上传文件不能为空");
-		}
-		String fileExt = file.getOriginalFilename().substring(file.getOriginalFilename().lastIndexOf(".")+1);
-		File path = new File(ResourceUtils.getURL("classpath:static").getPath());
-		System.out.println(path);
-		if(!path.exists()) {
-		    path = new File("E:\\论文项目\\Help_Postgraduate\\src\\main\\resources\\static");
-		}
-		File upload = new File(path.getAbsolutePath(),"/upload/");
-		if(!upload.exists()) {
-		    upload.mkdirs();
-		}
-		String fileName = new Date().getTime()+"."+fileExt;
-		File dest = new File(upload.getAbsolutePath()+"/"+fileName);
-		file.transferTo(dest);
-		if(StringUtils.isNotBlank(type) && type.equals("1")) {
-			ConfigEntity configEntity = configService.selectOne(new EntityWrapper<ConfigEntity>().eq("name", "faceFile"));
-			if(configEntity==null) {
-				configEntity = new ConfigEntity();
-				configEntity.setName("faceFile");
-				configEntity.setValue(fileName);
-			} else {
-				configEntity.setValue(fileName);
-			}
-			configService.insertOrUpdate(configEntity);
-		}
-		return R.ok().put("file", fileName);
-	}
-	
-	/**
-	 * 下载文件
-	 */
-	@IgnoreAuth
-	@RequestMapping("/download")
-	public ResponseEntity<byte[]> download(@RequestParam String fileName) {
-		try {
-			File path = new File(ResourceUtils.getURL("classpath:static").getPath());
-			if(!path.exists()) {
-			    path = new File("");
-			}
-			File upload = new File(path.getAbsolutePath(),"/upload/");
-			if(!upload.exists()) {
-			    upload.mkdirs();
-			}
-			File file = new File(upload.getAbsolutePath()+"/"+fileName);
-			if(file.exists()){
-				/*if(!fileService.canRead(file, SessionManager.getSessionUser())){
-					getResponse().sendError(403);
-				}*/
-				HttpHeaders headers = new HttpHeaders();
-			    headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);    
-			    headers.setContentDispositionFormData("attachment", fileName);    
-			    return new ResponseEntity<byte[]>(FileUtils.readFileToByteArray(file),headers, HttpStatus.CREATED);
-			}
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-		return new ResponseEntity<byte[]>(HttpStatus.INTERNAL_SERVER_ERROR);
-	}
-	
+
+    @Autowired
+    private UploadStorage uploadStorage;
+
+    @Autowired
+    private UploadPolicy uploadPolicy;
+
+    @Autowired
+    private javax.servlet.http.HttpServletRequest servletRequest;
+
+    /**
+     * 上传文件
+     */
+    @PostMapping("/upload")
+    public R upload(@RequestParam("file") MultipartFile file, String type) throws Exception {
+        UploadPolicy.StoredFile storedFile = uploadPolicy.validate(file);
+        Path upload = uploadStorage.getUploadDirectory();
+        file.transferTo(upload.resolve(storedFile.getFileName()).toFile());
+
+        if (StringUtils.isNotBlank(type) && "1".equals(type)) {
+            if (!CurrentUser.isAdmin(servletRequest)) {
+                throw new ApiException(403, "仅管理员可修改全局封面配置");
+            }
+            ConfigEntity configEntity = configService.selectOne(new EntityWrapper<ConfigEntity>().eq("name", "faceFile"));
+            if (configEntity == null) {
+                configEntity = new ConfigEntity();
+                configEntity.setName("faceFile");
+            }
+            configEntity.setValue(storedFile.getFileName());
+            configService.insertOrUpdate(configEntity);
+        }
+
+        return R.ok().put("file", storedFile.getFileName());
+    }
+
+    /**
+     * 下载文件
+     */
+    @GetMapping("/download")
+    public ResponseEntity<byte[]> download(@RequestParam String fileName) {
+        try {
+            if (!fileName.matches("[a-f0-9]{32}\\.(jpg|jpeg|png|gif|pdf|zip)")) {
+                return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+            }
+            Path upload = uploadStorage.getUploadDirectory();
+            Path file = upload.resolve(fileName).normalize();
+            if (file.startsWith(upload) && Files.isRegularFile(file)) {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+                headers.setContentDispositionFormData("attachment", fileName);
+                headers.setCacheControl(CacheControl.noStore());
+                return new ResponseEntity<>(FileUtils.readFileToByteArray(file.toFile()), headers, HttpStatus.OK);
+            }
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        } catch (IOException e) {
+            throw new ApiException(500, "文件读取失败");
+        }
+    }
+
 }

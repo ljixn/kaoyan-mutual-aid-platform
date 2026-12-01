@@ -84,10 +84,29 @@
 						</div>
 					</form>
 				</fieldset>
+
+				<div v-if="recommendList.length > 0">
+					<div class="line-container">
+						<p class="line"> 为你推荐 </p>
+					</div>
+					<div class="data-list layui-col-md8 layui-col-md-offset2">
+						<div @click="jump('../material/detail.html?id='+item.resourceId)" v-for="(item,index) in recommendList" v-bind:key="'recommend'+index"
+							 class="data-item layui-col-md3">
+							<img :src="item.picture?item.picture.split(',')[0]:'https://picsum.photos/seed/material-default/640/420'" class="cover">
+							<h3 class="title">类型:{{item.categoryName}}   名称:{{item.title}}</h3>
+							<div class="data">
+								<span class="item price"><i class="el-icon-star-on"></i> 推荐分数：{{Number(item.score).toFixed(2)}}</span>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div v-else-if="recommendLoaded" class="layui-col-md8 layui-col-md-offset2 recommend-empty">
+					暂无可推荐资料，浏览或收藏后可能会获得更合适的推荐。
+				</div>
 				<div class="data-list layui-col-md8 layui-col-md-offset2">
 					<div @click="jump('../material/detail.html?id='+item.id)" v-for="(item,index) in dataList" v-bind:key="index"
 					 class="data-item layui-col-md3">
-                          <img :src="item.picture?item.picture.split(',')[0]:''" class="cover">
+                          <img :src="item.picture?item.picture.split(',')[0]:'https://picsum.photos/seed/material-default/640/420'" class="cover">
 						 <h3 class="title">类型:{{item.categoryName}}   名称:{{item.title}}</h3>
 																																																																																										
 						<div v-if="item.price" class="data">
@@ -122,6 +141,8 @@
 				el: '#app',
 				data: {
 					categoryNameOptions: [],
+					recommendList: [],
+					recommendLoaded: false,
 					dataList: []
 				},
 				methods: {
@@ -132,17 +153,33 @@
 						jump(url)
 					},
 					getCategory(){
-						axios.get("http://localhost:8080/postgraduate/option/materialcategory/category_name").then(({ data }) => {
+						axios.get("/postgraduate/option/materialcategory/category_name").then(({ data }) => {
 							if (data && data.code === 0) {
 								this.categoryNameOptions = data.data;
 							} else {
 								this.$message.error(data.msg);
 							}
 						});
+					},
+					getRecommendList() {
+						var userId = localStorage.getItem('userId');
+						if (!userId) {
+							this.recommendList = [];
+							this.recommendLoaded = true;
+							return;
+						}
+						layui.use(['http'], () => {
+							var http = layui.http;
+							http.request('recommendation/materialList', 'get', {limit: 8}, (res) => {
+								this.recommendList = res.data || [];
+								this.recommendLoaded = true;
+							});
+						});
 					}
 				},
 				created(){
-					this.getCategory()
+					this.getCategory();
+					this.getRecommendList();
 				}
 			})
 
@@ -169,14 +206,13 @@
 				function pageList() {
 					var param = {
 						page: 1,
-						limit: limit,
-						status: '通过'
+						limit: limit
 					}
 					
 					if (jquery('#title').val()) {
 						param['title'] = jquery('#title').val() ? '%' + jquery('#title').val() + '%' : '';
 					}  
-                     if (this.categoryName!=''&&jquery('#categoryName').val()) {
+                     if (jquery('#categoryName').val()) {
 						param['categoryName'] = jquery('#categoryName').val() ? '%' + jquery('#categoryName').val() + '%' : '';
 					}
 					// if (jquery('#price').val()) {

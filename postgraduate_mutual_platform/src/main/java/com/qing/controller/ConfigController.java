@@ -7,6 +7,9 @@ import com.qing.entity.ConfigEntity;
 import com.qing.service.ConfigService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.ApiException;
+import javax.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -64,7 +67,10 @@ public class ConfigController {
      * @return
      */
     @PostMapping("/save")
-    public R save(@RequestBody ConfigEntity config){
+    public R save(@Valid @RequestBody ResourceRequest.Config request){
+        ConfigEntity config = new ConfigEntity();
+        config.setName(request.getName());
+        config.setValue(request.getValue());
         configService.insert(config);
         return R.ok();
     }
@@ -75,7 +81,13 @@ public class ConfigController {
      * @return
      */
     @RequestMapping("/update")
-    public R update(@RequestBody ConfigEntity config){
+    public R update(@Valid @RequestBody ResourceRequest.Config request){
+        ConfigEntity config = configService.selectById(request.getId());
+        if (config == null) {
+            throw new ApiException(404, "配置不存在");
+        }
+        config.setName(request.getName());
+        config.setValue(request.getValue());
         configService.updateById(config);//全部更新
         return R.ok();
     }
@@ -86,8 +98,8 @@ public class ConfigController {
      * @return
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        configService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids request){
+        configService.deleteBatchIds(request.getIds());
         return R.ok();
     }
 

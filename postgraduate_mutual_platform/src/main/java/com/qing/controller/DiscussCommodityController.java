@@ -10,6 +10,10 @@ import com.qing.entity.DiscussMaterialEntity;
 import com.qing.service.DiscussCommodityService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.*;
+import com.qing.service.CommodityService;
+import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,6 +31,12 @@ public class DiscussCommodityController {
     @Autowired
     private DiscussCommodityService discussCommodityService;
 
+    @Autowired
+    private CommodityService commodityService;
+
+    @Autowired
+    private HtmlSanitizer htmlSanitizer;
+
     /**
      * 前端列表
      */
@@ -42,8 +52,14 @@ public class DiscussCommodityController {
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody DiscussCommodityEntity discussCommodityEntity, HttpServletRequest request){
+    public R save(@Valid @RequestBody ResourceRequest.Comment requestBody, HttpServletRequest request){
+        Long userId = CurrentUser.id(request);
+        if (commodityService.selectById(requestBody.getRefid()) == null) throw new ApiException(404, "商品不存在");
+        DiscussCommodityEntity discussCommodityEntity = new DiscussCommodityEntity();
+        discussCommodityEntity.setRefid(requestBody.getRefid());
+        discussCommodityEntity.setContent(htmlSanitizer.plainText(requestBody.getContent()));
         discussCommodityEntity.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
+        discussCommodityEntity.setUserId(userId);
         discussCommodityEntity.setAddTime(new Date());
         discussCommodityService.insert(discussCommodityEntity);
         return R.ok();

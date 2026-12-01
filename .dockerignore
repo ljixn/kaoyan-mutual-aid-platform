@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+.vscode
+.env
+**/node_modules
+**/target
+**/dist
+run-logs
+postgraduate_mutual_platform/src/main/resources/static/backend
+static/upload
+*.log

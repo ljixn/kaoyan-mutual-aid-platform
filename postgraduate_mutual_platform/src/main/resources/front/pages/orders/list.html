@@ -38,7 +38,7 @@
 					<div class="layui-tab layui-tab-brief" lay-filter="docDemoTabBrief">
 						<ul class="layui-tab-title">
 							<li @click="pageList('已支付')" class="layui-this">已支付</li>
-							<li @click="pageList('未支付')">未支付</li>
+							<li @click="pageList('待支付')">待支付</li>
 							<li @click="pageList('已发货')">已发货</li>
 							<li @click="pageList('已完成')">已完成</li>
 							<li @click="pageList('已退款')">已退款</li>
@@ -77,8 +77,8 @@
 											{{item.detailAddress}}
 										</td>
 										<td style="width: 100px;">
-											<button v-if="item.status=='未支付'" @click="pay(item)" type="button" class="layui-btn layui-btn-sm layui-btn-radius btn-theme">
-												<i class="layui-icon">&#xe65e;</i> 支付
+											<button v-if="item.status=='待支付' || item.status=='未支付'" @click="pay(item)" type="button" class="layui-btn layui-btn-sm layui-btn-radius btn-theme">
+												<i class="layui-icon">&#xe65e;</i> 模拟支付
 											</button>
 											<button v-if="item.status=='已支付'" @click="refund(item)" type="button" class="layui-btn layui-btn-sm layui-btn-radius layui-btn-warm">
 												<i class="layui-icon">&#xe65e;</i> 退款
@@ -158,87 +158,27 @@
 					},
 					// 支付
 					pay(item) {
-						// 获取商品详情信息
-						layui.http.request(`${item.tableName}/info/${item.goodId}`, 'get', {}, (res) => {
-							// 商品信息
-							let data = res.data;
-							// 用户当前用户信息
-							let table = localStorage.getItem("userTable");
-							layui.http.request(`${table}/session`, 'get', {}, function(data) {
-								this.user = data.data;
-								// 判断余额是否充足
-								if (this.user.money < item.totalPrice) {
-									layui.layer.msg('余额不足，请先充值', {
-										time: 2000,
-										icon: 5
-									});
-									return
-								}
-
-								this.user.money = this.user.money -  item.totalPrice;
-								// 更新用户余额
-								layui.http.requestJson(`${localStorage.getItem("userTable")}/update`, 'post', this.user, (res) => {
-									item.status = '已支付'
-									layui.http.requestJson(`orders/update`, 'post', item, (res) => {
-										layui.layer.msg('支付成功', {
-											time: 2000,
-											icon: 6
-										}, function() {
-											window.location.reload();
-										});
-									});
-								});
-							});
-						});
+						layui.http.requestJson('orders/update', 'post', {id: item.id, status: '已支付'}, function() {
+							layui.layer.msg('模拟余额支付成功，未连接真实支付渠道', {time: 2000, icon: 6}, function() {
+								window.location.reload()
+							})
+						})
 					},
 					// 退款
 					refund(item) {
-						// 获取商品详情信息
-						layui.http.request(`${item.tableName}/info/${item.goodId}`, 'get', {}, (res) => {
-							// 商品信息
-							let data = res.data;
-							data.status = "已通过";
-							data.delFlag = '1';
-
-							layui.http.requestJson(`${item.tableName}/update`, 'post', data, (res) => {
-
-							});
-
-							// 用户当前用户信息
-							let table = localStorage.getItem("userTable");
-							layui.http.request(`${table}/session`, 'get', {}, function(data) {
-								this.user = data.data;
-								this.user.money = this.user.money +  item.totalPrice;
-								// 更新用户余额
-								layui.http.requestJson(`${localStorage.getItem("userTable")}/update`, 'post', this.user, (res) => {
-									item.status = '已退款'
-									layui.http.requestJson(`orders/update`, 'post', item, (res) => {
-										layui.layer.msg('退款成功', {
-											time: 2000,
-											icon: 6
-										}, function() {
-											window.location.reload();
-										});
-									});
-								});
-							});
-						});
+						layui.http.requestJson('orders/update', 'post', {id: item.id, status: '已退款'}, function() {
+							layui.layer.msg('模拟退款成功，未连接真实支付渠道', {time: 2000, icon: 6}, function() {
+								window.location.reload()
+							})
+						})
 					},
 					confirm(item){
-						item.status = '已完成'
-						layui.http.requestJson(`orders/update`, 'post', item, (res) => {
+						layui.http.requestJson('orders/update', 'post', {id: item.id, status: '已完成'}, function() {
 							layui.layer.msg('确认收货成功', {
 								time: 2000,
 								icon: 6
 							}, function() {
-								layui.http.request(`${item.tableName}/update/${item.goodId}`, 'get', {}, (res) => {
-									layui.layer.msg('订单已完成',{
-										time: 2000,
-										icon: 6
-									}, function() {
-										window.location.reload();
-									});
-								})
+								window.location.reload()
 							});
 						});
 					}

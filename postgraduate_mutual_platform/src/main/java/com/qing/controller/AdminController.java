@@ -5,18 +5,19 @@ import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.AdminEntity;
 import com.qing.service.AdminService;
-import com.qing.service.StudentService;
 import com.qing.service.TokenService;
+import com.qing.dto.AccountDto;
+import com.qing.dto.LoginRequest;
+import com.qing.dto.UserView;
+import com.qing.security.*;
+import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.Date;
 
-/**
- * @Author QingShuai
- * @Date 2023 05 02
- **/
+
 @RestController
 @RequestMapping("/admin")
 public class AdminController {
@@ -27,23 +28,26 @@ public class AdminController {
     @Autowired
     private TokenService tokenService;
 
+    @Autowired
+    private PasswordService passwordService;
+
     /**
      * 登录
      * @param account
      * @param password
-     * @param captcha
      * @param request
      * @return
      */
     @IgnoreAuth
     @PostMapping(value = "/login")
-    public R login(String account, String password, String captcha, HttpServletRequest request) {
+    public R login(@Valid @RequestBody LoginRequest request) {
+        String account = request.getAccount();
+        String password = request.getPassword();
         AdminEntity admin = adminService.selectOne(new EntityWrapper<AdminEntity>().eq("account", account));
-        if(admin==null || !admin.getPassword().equals(password)) {
-            return R.error("账号或密码不正确");
+        if(admin==null || !passwordService.matches(password, admin.getPassword())) {
+            throw new ApiException(401, "账号或密码不正确");
         }
 
-        request.getSession().setAttribute("userId",admin.getId());
         String token = tokenService.generateToken(admin.getId(),account, "admin", "admin");
         return R.ok().put("token", token);
     }
@@ -54,11 +58,15 @@ public class AdminController {
      * @param admin
      * @return
      */
-    @IgnoreAuth
     @PostMapping(value = "/register")
-    public R register(@RequestBody AdminEntity admin){
+    public R register(@Valid @RequestBody AccountDto.AdminRegister request){
+        AdminEntity admin = new AdminEntity();
+        admin.setUserName(request.getUserName());
+        admin.setAccount(request.getAccount());
+        admin.setPassword(passwordService.encode(request.getPassword()));
+        admin.setEmail(request.getEmail());
         if(adminService.selectOne(new EntityWrapper<AdminEntity>().eq("account", admin.getAccount())) !=null) {
-            return R.error("用户已存在");
+            throw new ApiException(409, "用户已存在");
         }
         Long uId = new Date().getTime();
         admin.setId(uId);
@@ -72,11 +80,9 @@ public class AdminController {
      * @param request
      * @return
      */
-    @IgnoreAuth
-    @GetMapping(value = "logout")
-    public R logout(HttpServletRequest request) {
-        request.getSession().invalidate();
-        return R.ok("退出成功");
+    @PostMapping(value = "logout")
+    public R logout() {
+        return R.ok("退出成功，请清除本地 Token");
     }
 
     /**
@@ -91,9 +97,9 @@ public class AdminController {
         if(admin==null) {
             return R.error("账号不存在");
         }
-        admin.setPassword("123456");
+        admin.setPassword(passwordService.encode("123456"));
         adminService.update(admin,null);
-        return R.ok("密码已重置为：123456");
+        return R.ok("密码已重置，请要求用户首次登录后修改密码");
     }
 
     /**
@@ -101,14 +107,13 @@ public class AdminController {
      * @param request
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/session")
     public R getCurrUser(HttpServletRequest request){
-        Long id = (Long)request.getSession().getAttribute("userId");
-        AdminEntity admin = adminService.selectById(id);
-        request.getSession().setAttribute("userName",admin.getUserName());
-        request.getSession().setAttribute("sessionTable","admin");
-        return R.ok().put("data", admin);
+        AdminEntity admin = adminService.selectById(CurrentUser.id(request));
+        if (admin == null) {
+            throw new ApiException(404, "用户不存在");
+        }
+        return R.ok().put("data", UserView.of(admin));
     }
 
     /**
@@ -117,7 +122,16 @@ public class AdminController {
      * @return
      */
     @RequestMapping("/update")
-    public R update(@RequestBody AdminEntity user){
+    public R update(@Valid @RequestBody AccountDto.AdminUpdate request, HttpServletRequest servletRequest){
+        AdminEntity user = adminService.selectById(CurrentUser.id(servletRequest));
+        if (user == null) {
+            throw new ApiException(404, "用户不存在");
+        }
+        user.setUserName(request.getUserName());
+        user.setAvatar(request.getAvatar());
+        user.setGender(request.getGender());
+        user.setEmail(request.getEmail());
+        user.setPhone(request.getPhone());
         adminService.updateById(user);//全部更新
         return R.ok();
     }

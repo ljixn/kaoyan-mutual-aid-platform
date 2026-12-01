@@ -2,6 +2,7 @@
 package com.qing.utils;
 
 import com.baomidou.mybatisplus.plugins.Page;
+import com.qing.security.ApiException;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.LinkedHashMap;
@@ -52,14 +53,20 @@ public class Query<T> extends LinkedHashMap<String, Object> {
     
     
     public Query(Map<String, Object> params){
+        if (params == null) {
+            params = java.util.Collections.emptyMap();
+        }
         this.putAll(params);
 
         //分页参数
         if(params.get("page") != null){
-            currPage = Integer.parseInt((String)params.get("page"));
+            currPage = parsePositiveInt(params.get("page"), "页码");
         }
         if(params.get("limit") != null){
-            limit = Integer.parseInt((String)params.get("limit"));
+            limit = parsePositiveInt(params.get("limit"), "每页条数");
+            if (limit > 100) {
+                throw new ApiException(400, "每页最多查询100条");
+            }
         }
 
         this.put("offset", (currPage - 1) * limit);
@@ -67,10 +74,12 @@ public class Query<T> extends LinkedHashMap<String, Object> {
         this.put("limit", limit);
 
         //防止SQL注入（因为sidx、order是通过拼接SQL实现排序的，会有SQL注入风险）
-        String sidx = SQLFilter.sqlInject((String)params.get("sidx"));
+        Object requestedSort = params.get("sidx") == null ? params.get("sort") : params.get("sidx");
+        String sidx = SQLFilter.sqlInject(requestedSort == null ? null : requestedSort.toString());
         String order = SQLFilter.sqlInject((String)params.get("order"));
         this.put("sidx", sidx);
         this.put("order", order);
+        this.put("sort", sidx);
 
         //mybatis-plus分页
         this.page = new Page<>(currPage, limit);
@@ -81,6 +90,16 @@ public class Query<T> extends LinkedHashMap<String, Object> {
             this.page.setAsc("ASC".equalsIgnoreCase(order));
         }
 
+    }
+
+    private int parsePositiveInt(Object value, String name) {
+        try {
+            int parsed = Integer.parseInt(value.toString());
+            if (parsed < 1) throw new NumberFormatException();
+            return parsed;
+        } catch (NumberFormatException exception) {
+            throw new ApiException(400, name + "必须是正整数");
+        }
     }
 
     public Page<T> getPage() {

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>考研资源共享平台 - 登录</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            width: 400px;
+        }
+        .login-title {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-size: 14px;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .login-btn:hover {
+            transform: translateY(-2px);
+        }
+        .login-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+            display: none;
+        }
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+        .info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #666;
+        }
+        .info p {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h2 class="login-title">考研资源共享平台后台登录</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="account">账号</label>
+                <input type="text" id="account" name="account" placeholder="请输入账号" required>
+            </div>
+            <div class="form-group">
+                <label for="password">密码</label>
+                <input type="password" id="password" name="password" placeholder="请输入密码" required>
+            </div>
+            <div class="form-group">
+                <label for="role">角色</label>
+                <select id="role" name="role" required>
+                    <option value="">请选择角色</option>
+                    <option value="admin" selected>管理员</option>
+                    <option value="student">考生</option>
+                    <option value="teacher">教师</option>
+                </select>
+            </div>
+            <button type="button" class="login-btn" id="loginBtn" onclick="login()">登录</button>
+        </form>
+        <div id="message" class="message"></div>
+        <div class="info">
+            <p><strong>登录说明：</strong></p>
+            <p>演示账号仅存在于 Docker 全新演示数据库，请查看项目 README。</p>
+            <p>登录成功后进入对应角色页面，不显示或保存密码。</p>
+        </div>
+    </div>
+
+    <script>
+        function login() {
+            const account = document.getElementById('account').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+            const loginBtn = document.getElementById('loginBtn');
+            const messageDiv = document.getElementById('message');
+            
+            if (!role) {
+                showMessage('请选择角色', 'error');
+                return;
+            }
+            
+            loginBtn.disabled = true;
+            loginBtn.textContent = '登录中...';
+            
+            const tableName = role === 'admin' ? 'admin' : role === 'student' ? 'student' : 'teacher';
+            const url = `/postgraduate/${tableName}/login`;
+            
+            console.log('登录请求URL:', url);
+            console.log('登录请求参数:', { account, password });
+            
+            // 创建 XMLHttpRequest 对象
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', url, true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            
+            // 监听请求状态变化
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4) {
+                    console.log('登录请求状态:', xhr.status);
+                    console.log('登录请求响应:', xhr.responseText);
+                    
+                    try {
+                        const data = JSON.parse(xhr.responseText);
+                        if (xhr.status >= 200 && xhr.status < 300 && data.code === 0) {
+                            showMessage('登录成功，正在进入平台...', 'success');
+                            localStorage.setItem('Token', data.token);
+                            localStorage.setItem('role', role);
+                            localStorage.setItem('account', account);
+                            localStorage.setItem('userTable', tableName);
+                            localStorage.setItem('sessionTable', tableName);
+                            window.location.href = role === 'admin'
+                                ? '/postgraduate/backend/index.html'
+                                : '/postgraduate/front/index.html';
+                        } else {
+                            showMessage(data.msg || '登录失败', 'error');
+                        }
+                    } catch (error) {
+                        showMessage('网络错误：' + error.message, 'error');
+                    } finally {
+                        loginBtn.disabled = false;
+                        loginBtn.textContent = '登录';
+                    }
+                }
+            };
+            
+            xhr.send(JSON.stringify({ account: account, password: password }));
+        }
+        
+        function showMessage(msg, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = msg;
+            messageDiv.className = 'message ' + type;
+        }
+    </script>
+</body>
+</html>

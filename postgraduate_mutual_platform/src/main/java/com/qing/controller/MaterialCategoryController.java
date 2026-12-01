@@ -8,6 +8,12 @@ import com.qing.service.CategoryService;
 import com.qing.service.MaterialCategoryService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.CategoryRequest;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.ApiException;
+import javax.validation.Valid;
+import javax.validation.groups.Default;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -58,9 +64,12 @@ public class MaterialCategoryController {
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody MaterialCategoryEntity category, HttpServletRequest request){
+    public R save(@Validated({CategoryRequest.Create.class, Default.class}) @RequestBody CategoryRequest requestBody){
+        MaterialCategoryEntity category = new MaterialCategoryEntity();
+        copy(requestBody, category);
     	category.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         category.setCreatedTime(new Date());
+        category.setUpdatedTime(new Date());
         categoryService.insert(category);
         return R.ok();
     }
@@ -69,7 +78,11 @@ public class MaterialCategoryController {
      * 修改
      */
     @RequestMapping("/update")
-    public R update(@RequestBody MaterialCategoryEntity category, HttpServletRequest request){
+    public R update(@Validated({CategoryRequest.Update.class, Default.class}) @RequestBody CategoryRequest requestBody){
+        MaterialCategoryEntity category = categoryService.selectById(requestBody.getId());
+        if (category == null) throw new ApiException(404, "分类不存在");
+        copy(requestBody, category);
+        category.setUpdatedTime(new Date());
         categoryService.updateById(category);//全部更新
         return R.ok();
     }
@@ -79,9 +92,13 @@ public class MaterialCategoryController {
      * 删除
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        categoryService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids request){
+        categoryService.deleteBatchIds(request.getIds());
         return R.ok();
+    }
+
+    private void copy(CategoryRequest source, MaterialCategoryEntity target) {
+        target.setCategoryName(source.getCategoryName());
     }
 
 

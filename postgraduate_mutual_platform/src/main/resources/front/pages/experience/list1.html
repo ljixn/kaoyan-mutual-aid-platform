@@ -212,7 +212,7 @@
                 });
             },
             getCategory(){
-                axios.get("http://localhost:8080/postgraduate/option/category/category_name").then(({ data }) => {
+                axios.get("/postgraduate/option/category/category_name").then(({ data }) => {
                     if (data && data.code === 0) {
                         this.categoryNameOptions = data.data;
                     } else {
@@ -253,14 +253,13 @@
         function pageList() {
             var param = {
                 page: 1,
-                limit: limit,
-                status: '通过'
+                limit: limit
             }
 
             if (jquery('#title').val()) {
                 param['title'] = jquery('#title').val() ? '%' + jquery('#title').val() + '%' : '';
             }
-            if (this.categoryName!=''&&jquery('#categoryName').val()) {
+            if (jquery('#categoryName').val()) {
                 param['categoryName'] = jquery('#categoryName').val() ? '%' + jquery('#categoryName').val() + '%' : '';
             }
 

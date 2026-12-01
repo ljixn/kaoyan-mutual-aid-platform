@@ -1,0 +1,57 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kaoyan_platform}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local_root_only}
+      MYSQL_USER: ${MYSQL_USER:-kaoyan_demo}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local_demo_only}
+      TZ: Asia/Shanghai
+    expose:
+      - "3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${APP_PROFILE:-demo}
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-kaoyan_platform}?characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${MYSQL_USER:-kaoyan_demo}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-local_demo_only}
+      UPLOAD_DIR: /data/uploads
+      DEMO_RECHARGE_ENABLED: ${DEMO_RECHARGE_ENABLED:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081}
+      RECOMMENDATION_TOP_K: ${RECOMMENDATION_TOP_K:-20}
+      RECOMMENDATION_MIN_INTERACTION: ${RECOMMENDATION_MIN_INTERACTION:-3}
+      RECOMMENDATION_HALF_LIFE_DAYS: ${RECOMMENDATION_HALF_LIFE_DAYS:-30}
+      RECOMMENDATION_EVALUATION_K: ${RECOMMENDATION_EVALUATION_K:-10}
+      RECOMMENDATION_COLD_START_ENABLED: ${RECOMMENDATION_COLD_START_ENABLED:-true}
+      TZ: Asia/Shanghai
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - upload-data:/data/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/postgraduate/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  upload-data:

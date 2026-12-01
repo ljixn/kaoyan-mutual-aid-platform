@@ -2,6 +2,26 @@
 /**
  * 轮播图配置
  */
+(function protectPrivatePages() {
+	var path = decodeURIComponent(window.location.pathname);
+	var privatePages = [
+		'/pages/student/center.html', '/pages/teacher/center.html',
+		'/pages/orders/', '/pages/address/', '/pages/store/',
+		'/pages/cart/', '/pages/recharge/', '/pages/chat/',
+		'/pages/forum/add.html', '/pages/forum/update.html',
+		'/pages/forum/list-my.html', '/pages/forum/add-comment.html'
+	];
+	var isPrivate = privatePages.some(function(page) { return path.indexOf(page) !== -1; });
+	if (!isPrivate || localStorage.getItem('Token')) return;
+	var base = window.FRONT_BASE || '/postgraduate/front/';
+	var login = base + 'pages/login/login.html?redirect=' + encodeURIComponent(window.location.href);
+	if (window.top !== window && /\/front\/index\.html$/.test(window.top.location.pathname)) {
+		window.top.location.href = login;
+	} else {
+		window.location.replace(login);
+	}
+})();
+
 var swiper = {
 	// 设定轮播容器宽度，支持像素和百分比
 	width: '100%',
@@ -95,7 +115,7 @@ var cartFlag = false
 
 var chatFlag = false
 
-var systemName = '考研互助平台'
+var systemName = '考研资源共享平台'
 
 
 chatFlag = true
@@ -178,3 +198,4 @@ var isFrontAuth = function (tableName,key) {
     }
     return false;
 }
+

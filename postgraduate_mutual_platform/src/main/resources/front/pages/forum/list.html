@@ -159,14 +159,13 @@
 					var param = {
 						page: 1,
 						limit: limit,
-						parentId: 0,
-						isDone: '开放'
+						parentId: 0
 					}
 
 					if (jquery('#title').val()) {
 						param['title'] = jquery('#title').val() ? '%' + jquery('#title').val() + '%' : '';
 					}
-					if (this.type!=''&&jquery('#type').val()) {
+					if (jquery('#type').val()) {
 						param['type'] = jquery('#type').val();
 					}
 

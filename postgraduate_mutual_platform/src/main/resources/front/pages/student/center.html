@@ -50,11 +50,13 @@
 							</div>
 
 						</div>
-                        <div class="layui-form-item">
-							<label class="layui-form-label">密码</label>
-							<div class="layui-input-block">
-								<el-input placeholder="密码"  name="password" v-model="password" show-password></el-input>
-							</div>
+						<div class="layui-form-item">
+							<label class="layui-form-label">原密码</label>
+							<div class="layui-input-block"><input type="password" id="oldPassword" autocomplete="current-password" class="layui-input"></div>
+						</div>
+						<div class="layui-form-item">
+							<label class="layui-form-label">新密码</label>
+							<div class="layui-input-block"><input type="password" id="newPassword" autocomplete="new-password" class="layui-input"></div>
 						</div>
                         <div class="layui-form-item">
 							<label class="layui-form-label">用户名</label>
@@ -120,6 +122,7 @@
 						<div class="layui-form-item">
 							<div class="layui-input-block">
 								<button class="layui-btn btn-submit btn-theme" lay-submit lay-filter="*">更新信息</button>
+								<button type="button" id="changePassword" class="layui-btn">修改密码</button>
 								<button @click="logout" class="layui-btn btn-submit">退出登录</button>
 							</div>
 						</div>
@@ -266,6 +269,7 @@
 				// 提交表单
 				form.on('submit(*)', function(data) {
 					data = data.field;
+					delete data.money;
 					http.requestJson(table + '/update', 'post', data, function(res) {
 						layer.msg('修改成功', {
 							time: 2000,
@@ -275,6 +279,19 @@
 						});
 					});
 					return false
+				});
+
+				jquery('#changePassword').click(function() {
+					var oldPassword = jquery('#oldPassword').val();
+					var newPassword = jquery('#newPassword').val();
+					if (!oldPassword || newPassword.length < 8) {
+						layer.msg('请输入原密码，新密码至少 8 位', {icon: 5});
+						return;
+					}
+					http.requestJson('account/password', 'post', {oldPassword: oldPassword, newPassword: newPassword}, function() {
+						localStorage.clear();
+						window.parent.location.href = '../login/login.html';
+					});
 				});
 
 			});

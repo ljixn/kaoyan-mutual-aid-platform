@@ -82,11 +82,12 @@
 <!--				</div>-->
 <!--				-->
 				<div class="btn-container">
+					<p style="margin-bottom: 12px;color: #666;">本地模拟余额支付，未连接微信、支付宝等真实支付渠道。</p>
 					<span style="font-size: 18px;font-weight: bold;color: #ce0b07;margin-right: 20px;">
 						总价：{{totalPrice}}元
 					</span>
 					<button @click="payClick()" type="button" class="layui-btn layui-btn-lg btn-theme">
-						<i class="layui-icon">&#xe657;</i> 支付
+						<i class="layui-icon">&#xe657;</i> 模拟支付并下单
 					</button>
 				</div>
 			</div>
@@ -115,7 +116,9 @@
 					seat: 0,
 					type: 0,
 					// 当前用户信息
-					user: {}
+					user: {},
+					submitting: false,
+					idempotencyKey: genTradeNo() + '-' + Math.random().toString(36).substring(2, 12)
 				},
 				computed: {
 					totalPrice: function() {
@@ -130,95 +133,40 @@
 					jump(url) {
 						jump(url)
 					},
-					// 正常下单，生成订单，修改状态已支付
 					payClick() {
-						console.log('payClick')
+						if (this.submitting) return
 						var index = layui.jquery('input[name=address]:checked').val();
-						console.log(index);
-						if (!index) {
+						if (index === undefined) {
 							layui.layer.msg('请选择收货地址', {
 								time: 2000,
 								icon: 5
 							});
 							return
 						}
-
-						// 生成订单
-						for (let item of this.dataList) {
-							
-							// 获取商品详情信息
-							layui.http.request(`${item.tableName}/info/${item.goodId}`, 'get', {}, (res) => {
-								// 订单编号
-								var orderId = genTradeNo();
-								// res.data.status = 0;
-								let data = res.data;
-								if(item.tableName=='commodity'){
-									data.status = '已购买';
-
-								}
-								if(item.tableName=='material'){
-									data.status = '已购买';
-									data.downNum = data.downNum + 1;
-								}
-
-								data.delFlag = '0';
-								// 更新库存信息
-								layui.http.requestJson(`${item.tableName}/update`, 'post', data, (res) => {
-									// 添加订单信息
-									let order = {
-										orderId: orderId,
-										tableName: item.tableName,
-										userId: this.user.id,
-										userName: this.user.userName,
-										phone: this.addressList[index].phone,
-										goodId: item.goodId,
-										goodName: item.goodName,
-										picture: item.picture,
-										quantity: item.quantity,
-										price: item.price,
-										totalPrice: this.totalPrice,
-										detailAddress: this.addressList[index].detailAddress,
-										status: '未支付'
-									}
-									layui.http.requestJson(`orders/add`, 'post', order, (res) => {
-										// 减少余额，更新订单状态
-										// 判断余额是否充足
-										if (this.user.money < this.totalPrice) {
-											layui.layer.msg('余额不足，请先充值', {
-												time: 2000,
-												icon: 5
-											});
-											return
-										}
-
-										this.user.money = this.user.money - this.totalPrice;
-										// 更新用户余额
-										layui.http.requestJson(`${localStorage.getItem("userTable")}/update`, 'post', this.user, (res) => {
-											order.status = '已支付'
-											layui.http.request(`orders/list`, 'get', {
-												orderId: orderId,
-												page: 1,
-												limit: 1,
-											}, (res) => {
-												order.id = res.data.list[0].id;
-												layui.http.requestJson(`orders/update`, 'post', order, (res) => {
-													// 删除购物车数据(如果是购物车下单)
-													if (item.id) {
-														layui.http.requestJson(`cart/delete`, 'post', [item.id], (res) => {});
-													}
-													layui.layer.msg('购买成功', {
-														time: 2000,
-														icon: 6
-													}, function() {
-														window.location.href='../orders/list.html'
-													});
-												});
-											});
-										});
-									})
-								})
-							});
+						var item = this.dataList[0]
+						if (!item) return
+						if (this.dataList.length > 1) {
+							layui.layer.msg('请分别提交每件商品，以便独立校验库存和订单状态')
+							return
 						}
+						this.submitting = true
+						var self = this
+						layui.http.requestJson('orders/checkout', 'post', {
+							tableName: item.tableName,
+							goodId: item.goodId,
+							quantity: item.quantity,
+							addressId: this.addressList[index].id,
+							idempotencyKey: this.idempotencyKey
+						}, function(res) {
+							if (item.id) {
+								layui.http.requestJson('cart/delete', 'post', [item.id], function() {})
+							}
+							layui.layer.msg('模拟余额支付成功，未连接真实支付渠道', {time: 2000, icon: 6}, function() {
+								window.location.href = '../orders/list.html'
+							})
+						}, function() {
+							self.submitting = false
+						})
 					},
 				}
 			})
@@ -249,7 +197,7 @@
 					userId: localStorage.getItem('userId')
 				}, function(res) {
 					vue.addressList = res.data.list
-				})
+				});
 
 				// 获取商品购买的清单列表
 				var orderGoods = localStorage.getItem('orderGoods')

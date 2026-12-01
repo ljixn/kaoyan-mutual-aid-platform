@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.qing.dao.UserBehaviorDao">
+
+    <select id="getUserResourceBehavior" resultType="com.qing.entity.UserBehaviorEntity">
+        SELECT *
+        FROM user_behavior
+        WHERE user_id = #{params.userId}
+        <if test="params.resourceId != null">
+            AND resource_id = #{params.resourceId}
+        </if>
+        <if test="params.resourceType != null and params.resourceType != ''">
+            AND resource_type = #{params.resourceType}
+        </if>
+        AND (del_flag = '1' OR del_flag IS NULL)
+        ORDER BY behavior_time DESC
+    </select>
+
+    <select id="getUserBehaviors" resultType="com.qing.entity.UserBehaviorEntity">
+        SELECT *
+        FROM user_behavior
+        WHERE user_id = #{userId}
+          AND (del_flag = '1' OR del_flag IS NULL)
+        ORDER BY behavior_time DESC
+    </select>
+
+    <select id="getResourceBehaviors" resultType="com.qing.entity.UserBehaviorEntity">
+        SELECT *
+        FROM user_behavior
+        WHERE resource_id = #{resourceId}
+          AND resource_type = #{resourceType}
+          AND (del_flag = '1' OR del_flag IS NULL)
+        ORDER BY behavior_time DESC
+    </select>
+
+    <select id="aggregateMaterialInteractions" resultType="com.qing.domain.recommendation.BehaviorEvent">
+        SELECT interactions.user_id, interactions.resource_id, 'material' AS resource_type,
+               interactions.behavior_type, interactions.behavior_time, interactions.duration,
+               interactions.weight, interactions.event_count
+        FROM (
+            SELECT signals.user_id, signals.resource_id, signals.behavior_type,
+                   MAX(signals.behavior_time) AS behavior_time, MAX(signals.duration) AS duration,
+                   MAX(signals.weight) AS weight, MAX(signals.event_count) AS event_count
+            FROM (
+                SELECT b.user_id, b.resource_id, b.behavior_type, b.behavior_time, b.duration,
+                       CASE b.behavior_type
+                           WHEN 'purchase' THEN 4.0 WHEN 'download' THEN 2.0 WHEN 'collect' THEN 1.5
+                           WHEN 'share' THEN 1.0 WHEN 'view' THEN 0.5 ELSE 0.2 END AS weight,
+                       1 AS event_count
+                FROM user_behavior b
+                INNER JOIN material m ON m.id = b.resource_id AND m.status = '通过'
+                    AND (m.del_flag = '1' OR m.del_flag IS NULL)
+                WHERE b.resource_type = 'material' AND (b.del_flag = '1' OR b.del_flag IS NULL)
+                <if test="before != null">AND b.behavior_time &lt;= #{before}</if>
+                UNION ALL
+                SELECT r.user_id, r.resource_id, 'rating', r.rating_time, NULL, r.rating * 0.4, 1
+                FROM user_rating r
+                INNER JOIN material m ON m.id = r.resource_id AND m.status = '通过'
+                    AND (m.del_flag = '1' OR m.del_flag IS NULL)
+                WHERE r.resource_type = 'material' AND r.rating &gt;= 3
+                    AND (r.del_flag = '1' OR r.del_flag IS NULL)
+                <if test="before != null">AND r.rating_time &lt;= #{before}</if>
+            ) signals
+            GROUP BY signals.user_id, signals.resource_id, signals.behavior_type
+        ) interactions
+        ORDER BY interactions.behavior_time, interactions.user_id, interactions.resource_id
+    </select>
+
+</mapper>

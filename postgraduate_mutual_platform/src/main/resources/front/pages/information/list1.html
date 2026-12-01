@@ -286,7 +286,7 @@
                 });
             },
             getCategory(){
-                axios.get("http://localhost:8080/postgraduate/option/informationcategory/category_name").then(({ data }) => {
+                axios.get("/postgraduate/option/informationcategory/category_name").then(({ data }) => {
                     if (data && data.code === 0) {
                         this.categoryNameOptions = data.data;
                     } else {

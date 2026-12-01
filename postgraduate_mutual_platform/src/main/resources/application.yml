@@ -6,18 +6,41 @@ server:
   port: 8080
 
 spring:
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+  main:
+    allow-bean-definition-overriding: true
   datasource:
-    url: jdbc:mysql://localhost:3306/postgraduate_help?characterEncoding=utf-8&serverTimezone=Asia/Shanghai
-    username: root
-    password: root
+    url: ${DB_URL:jdbc:mysql://localhost:3306/kaoyan_platform?characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 10MB
+      max-file-size: 5MB
+      max-request-size: 5MB
   web:
     resources:
       static-locations: classpath:static/,file:static/
+
+file:
+  upload-dir: ${UPLOAD_DIR:static/upload}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
 
 mybatis-plus:
   configuration:
@@ -30,7 +53,7 @@ mybatis-plus:
     call-setters-on-nulls: true
   global-config:
     db-config:
-      logic-delete-field: del_falg
+      logic-delete-field: del_flag
       logic-delete-value: 0
       logic-not-delete-value: 1
       id-type: auto
@@ -41,5 +64,16 @@ mybatis-plus:
   mapper-locations: classpath*:mapper/*.xml
 
   type-aliases-package: com.qing.entity
+
+app:
+  demo-recharge-enabled: ${DEMO_RECHARGE_ENABLED:false}
+  recommendation:
+    top-k: ${RECOMMENDATION_TOP_K:20}
+    min-interaction: ${RECOMMENDATION_MIN_INTERACTION:3}
+    half-life-days: ${RECOMMENDATION_HALF_LIFE_DAYS:30}
+    evaluation-k: ${RECOMMENDATION_EVALUATION_K:10}
+    cold-start-enabled: ${RECOMMENDATION_COLD_START_ENABLED:true}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8081,http://127.0.0.1:8081}
 
 

@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Mybatis-Plus工具类
@@ -15,6 +16,7 @@ import java.util.Map;
  */
 public class MPUtil {
 	public static final char UNDERLINE = '_';
+	private static final Pattern SAFE_COLUMN = Pattern.compile("[a-z][a-z0-9_]{0,63}");
 
 	
 	//mybatis plus allEQ 表达式转换
@@ -123,13 +125,13 @@ public class MPUtil {
 		public static Wrapper between(Wrapper wrapper,Map<String, Object> params) {
 			for(String key : params.keySet()) {
 				String columnName = "";
-				if(key.endsWith("_start")) {
+				if(key.endsWith("_start") && SAFE_COLUMN.matcher(key).matches()) {
 					columnName = key.substring(0, key.indexOf("_start"));
 					if(StringUtils.isNotBlank(params.get(key).toString())) {
 						wrapper.ge(columnName, params.get(key));
 					}
 				}
-				if(key.endsWith("_end")) {
+				if(key.endsWith("_end") && SAFE_COLUMN.matcher(key).matches()) {
 					columnName = key.substring(0, key.indexOf("_end"));
 					if(StringUtils.isNotBlank(params.get(key).toString())) {
 						wrapper.le(columnName, params.get(key));

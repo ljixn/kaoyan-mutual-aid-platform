@@ -45,14 +45,14 @@
 			<!-- <div class="top">
 			    <div class="logo">
 					<a href="#">
-						考研互助平台
+						考研资源共享平台
 					</a>
 				</div>
 
 			</div> -->
 			
 			<ul class="layui-nav nav">
-<!--				<li  class="layui-nav-item logo"><a href="index.html">考研互助平台</a></li>-->
+<!--				<li  class="layui-nav-item logo"><a href="index.html">考研资源共享平台</a></li>-->
 				<li class="layui-nav-item">
 					<a href="javascript:navPage('./pages/home/home.html')">
 						<svg class="icon" aria-hidden="true">
@@ -179,7 +179,7 @@
 					goBackEnd() {
 					// window.location.href = 'http://localhost:8081/index'
 					// 	window.location.href = 'http://localhost:8081/login?account='+${this.$storage.get("sessionTable")}+'&table='+this.table;
-						window.location.href = `http://localhost:8081/beforeLogin?account=${localStorage.getItem("account")}&table=${localStorage.getItem("sessionTable")}`;
+						window.location.href = `${window.FRONT_ADMIN_BASE || '/postgraduate/backend/'}index.html#/login`;
 					},
 					logout(){
 						localStorage.removeItem('Token');

@@ -18,6 +18,8 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.security.SecureRandom;
+import java.util.Base64;
 
 
 @Service
@@ -27,16 +29,21 @@ public class TokenServiceImpl extends ServiceImpl<TokenDao, TokenEntity> impleme
 	@Override
 	public String generateToken(Long userId,String account, String tableName, String role) {
 		TokenEntity tokenEntity = this.selectOne(new EntityWrapper<TokenEntity>().eq("user_id", userId).eq("role", role));
-		String token = CommonUtil.getRandomString(32);
+		byte[] random = new byte[32];
+		new SecureRandom().nextBytes(random);
+		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
 		Calendar cal = Calendar.getInstance();   
-    	cal.setTime(new Date());   
-    	cal.add(Calendar.HOUR_OF_DAY, 1);
+	    cal.setTime(new Date());   
+	    cal.add(Calendar.HOUR_OF_DAY, 1);
+		Date now = new Date();
 		if(tokenEntity!=null) {
 			tokenEntity.setToken(token);
 			tokenEntity.setExpiredTime(cal.getTime());
 			this.updateById(tokenEntity);
 		} else {
-			this.insert(new TokenEntity(userId,account, tableName, role, token, cal.getTime()));
+			TokenEntity newToken = new TokenEntity(userId,account, tableName, role, token, cal.getTime());
+			newToken.setCreatedTime(now);
+			this.insert(newToken);
 		}
 		return token;
 	}
@@ -48,6 +55,11 @@ public class TokenServiceImpl extends ServiceImpl<TokenDao, TokenEntity> impleme
 			return null;
 		}
 		return tokenEntity;
+	}
+
+	@Override
+	public void revokeToken(Long userId, String role) {
+		this.delete(new EntityWrapper<TokenEntity>().eq("user_id", userId).eq("role", role));
 	}
 
 }

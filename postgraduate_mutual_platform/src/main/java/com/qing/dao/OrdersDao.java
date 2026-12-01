@@ -15,6 +15,5 @@ import java.util.List;
 public interface OrdersDao extends BaseMapper<OrdersEntity> {
 
 	List<OrdersView> selectListView(Pagination page, @Param("ew") Wrapper<OrdersEntity> wrapper);
-	
 
 }

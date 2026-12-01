@@ -58,6 +58,8 @@ public class CommodityEntity<T> implements Serializable {
 
     private BigDecimal price;
 
+    private Integer stock;
+
     private String introduction;
 
     private Long createdBy;

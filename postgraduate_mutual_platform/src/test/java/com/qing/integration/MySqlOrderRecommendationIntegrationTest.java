@@ -1,0 +1,303 @@
+package com.qing.integration;
+
+import com.qing.dto.ResourceRequest;
+import com.qing.entity.OrdersEntity;
+import com.qing.entity.RecommendationEntity;
+import com.qing.security.ApiException;
+import com.qing.security.CurrentUser;
+import com.qing.service.OrderCommandService;
+import com.qing.service.RecommendationResultStore;
+import com.qing.service.RecommendationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ContextConfiguration(initializers = MySqlTestDatabase.Initializer.class)
+@ExtendWith(MySqlTestDatabase.AvailableCondition.class)
+class MySqlOrderRecommendationIT {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private OrderCommandService orderCommandService;
+    @Autowired
+    private RecommendationResultStore resultStore;
+    @Autowired
+    private RecommendationService recommendationService;
+    @Autowired
+    private MockMvc mockMvc;
+    private ExecutorService pool;
+
+    @BeforeEach
+    void setUp() {
+        if (pool != null) {
+            pool.shutdownNow();
+            pool = null;
+        }
+        jdbc.update("DELETE FROM user_behavior");
+        jdbc.update("DELETE FROM `order`");
+        jdbc.update("DELETE FROM token");
+        jdbc.update("DELETE FROM address");
+        jdbc.update("DELETE FROM commodity");
+        jdbc.update("DELETE FROM material");
+        jdbc.update("DELETE FROM recommendation");
+        jdbc.update("DELETE FROM recommendation_batch");
+        jdbc.update("DELETE FROM user_rating");
+        jdbc.update("DELETE FROM student");
+        jdbc.update("INSERT INTO student (id,user_name,account,password,phone,money,created_time,status,del_flag) "
+                + "VALUES (999,'卖家','seller','unused','13800000000',0,NOW(),'1','1')");
+        addBuyer(10L, "100.00");
+        jdbc.update("INSERT INTO commodity (id,name,price,stock,created_by,created_time,status,del_flag) "
+                + "VALUES (20,'脱敏测试书',10,5,999,NOW(),'通过','1')");
+    }
+
+    @Test
+    void rejectsAnotherUsersAddressWithoutCreatingAnOrder() {
+        ResourceRequest.Checkout request = checkout(10L, "different-address");
+        request.setAddressId(9999L);
+        assertApi(404, () -> orderCommandService.checkout(request, request(10L)));
+        assertEquals(0, count("order"));
+        assertEquals(0, money(10L).compareTo(new BigDecimal("100.00")));
+        assertEquals(5, stock());
+    }
+
+    @Test
+    void httpLayerRejectsReadingAnotherUsersOrder() throws Exception {
+        OrdersEntity order = orderCommandService.checkout(checkout(10L, "private-order"), request(10L));
+        addBuyer(11L, "100.00");
+        jdbc.update("INSERT INTO token (user_id,account,table_name,role,token,expired_time,created_time) "
+                + "VALUES (11,'other','student','student','other-user-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())");
+        mockMvc.perform(get("/orders/detail/{id}", order.getId()).header("Token", "other-user-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void repeatedCheckoutReturnsTheOriginalOrderAndDebitsOnce() {
+        ResourceRequest.Checkout request = checkout(10L, "same-request");
+        OrdersEntity first = orderCommandService.checkout(request, request(10L));
+        OrdersEntity second = orderCommandService.checkout(request, request(10L));
+        assertEquals(first.getId(), second.getId());
+        assertEquals(1, count("order"));
+        assertEquals(0, money(10L).compareTo(new BigDecimal("90.00")));
+        assertEquals(4, stock());
+        assertEquals(1, count("user_behavior"));
+    }
+
+    @Test
+    void concurrentSameIdempotencyKeyStillCreatesOneOrder() throws Exception {
+        ResourceRequest.Checkout request = checkout(10L, "concurrent-same-request");
+        List<Callable<OrdersEntity>> calls = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            calls.add(() -> orderCommandService.checkout(request, request(10L)));
+        }
+        List<OrdersEntity> results = run(calls);
+        for (OrdersEntity result : results) {
+            assertEquals(results.get(0).getId(), result.getId());
+        }
+        assertEquals(1, count("order"));
+        assertEquals(0, money(10L).compareTo(new BigDecimal("90.00")));
+        assertEquals(4, stock());
+    }
+
+    @Test
+    void insufficientBalanceRollsBackOrderAndStock() {
+        jdbc.update("UPDATE student SET money = 1 WHERE id = 10");
+        assertApi(400, () -> orderCommandService.checkout(checkout(10L, "insufficient"), request(10L)));
+        assertEquals(0, count("order"));
+        assertEquals(0, money(10L).compareTo(new BigDecimal("1.00")));
+        assertEquals(5, stock());
+        assertEquals(0, count("user_behavior"));
+    }
+
+    @Test
+    void concurrentPurchasesNeverOversellOrOverdraw() throws Exception {
+        List<Callable<OrdersEntity>> calls = new ArrayList<>();
+        for (long userId = 10; userId < 20; userId++) {
+            if (userId != 10) addBuyer(userId, "100.00");
+            long buyerId = userId;
+            calls.add(() -> orderCommandService.checkout(checkout(buyerId, "race-" + buyerId), request(buyerId)));
+        }
+        int successful = 0;
+        for (Future<OrdersEntity> future : start(calls)) {
+            try {
+                future.get(30, TimeUnit.SECONDS);
+                successful++;
+            } catch (java.util.concurrent.ExecutionException exception) {
+                assertTrue(exception.getCause() instanceof ApiException);
+                assertEquals(409, ((ApiException) exception.getCause()).getStatus().value());
+            }
+        }
+        assertEquals(5, successful);
+        assertEquals(5, count("order"));
+        assertEquals(0, stock());
+        assertEquals(0, jdbc.queryForObject("SELECT COALESCE(SUM(100-money),0) FROM student WHERE id BETWEEN 10 AND 19",
+                BigDecimal.class).compareTo(new BigDecimal("50.00")));
+    }
+
+    @Test
+    void recommendationBoundaryAndAtomicBatchPublicationUseRealMySql() {
+        assertTrue(recommendationService.getCollaborativeRecommendations(10L, 10).isEmpty());
+        RecommendationEntity old = recommendation(1L, 20L, 0.9, "old-batch");
+        resultStore.publish(10L, "old-batch", Collections.singletonList(old));
+        RecommendationEntity replacement = recommendation(2L, 21L, 0.8, "new-batch");
+        resultStore.publish(10L, "new-batch", Collections.singletonList(replacement));
+        List<RecommendationEntity> active = recommendationService.getUserRecommendations(10L, 10);
+        assertEquals(1, active.size());
+        assertEquals("new-batch", active.get(0).getBatchId());
+        assertEquals(21L, active.get(0).getResourceId());
+        assertNotEquals(old.getId(), active.get(0).getId());
+
+        resultStore.publish(10L, "empty-batch", Collections.emptyList());
+        assertTrue(recommendationService.getUserRecommendations(10L, 10).isEmpty());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_batch WHERE user_id=10 AND status='ACTIVE'", Integer.class));
+    }
+
+    @Test
+    void sellerRefundPersistsRefundPaymentMethodAndRestoresBalanceAndStock() {
+        OrdersEntity order = orderCommandService.checkout(checkout(10L, "refund-me"), request(10L));
+        assertEquals("SIMULATED_BALANCE", paymentMethod(order.getId()));
+        assertEquals(4, stock());
+
+        OrdersEntity refunded = orderCommandService.changeStatus(order.getId(), "已退款", request(999L));
+
+        assertEquals("已退款", refunded.getStatus());
+        assertEquals("SIMULATED_REFUND", paymentMethod(order.getId()));
+        assertEquals("SIMULATED_REFUND", refunded.getPaymentMethod());
+        assertEquals(0, money(10L).compareTo(new BigDecimal("100.00")));
+        assertEquals(5, stock());
+    }
+
+    private String paymentMethod(Long orderId) {
+        return jdbc.queryForObject("SELECT payment_method FROM `order` WHERE id = ?", String.class, orderId);
+    }
+
+    private RecommendationEntity recommendation(long id, long resourceId, double score, String batchId) {
+        RecommendationEntity entity = new RecommendationEntity();
+        entity.setId(id);
+        entity.setUserId(10L);
+        entity.setResourceId(resourceId);
+        entity.setResourceType("material");
+        entity.setScore(score);
+        entity.setRecommendTime(new Date());
+        entity.setRecommendType("cold_start");
+        entity.setDelFlag("1");
+        entity.setBatchId(batchId);
+        return entity;
+    }
+
+    private void addBuyer(long id, String balance) {
+        jdbc.update("INSERT INTO student (id,user_name,account,password,phone,money,created_time,status,del_flag) "
+                + "VALUES (?,?,?,'unused','13800000000',?,NOW(),'1','1')", id, "买家" + id, "buyer" + id, new BigDecimal(balance));
+        jdbc.update("INSERT INTO address (id,user_id,user_name,phone,user_phone,detail_address,is_default,created_time,del_flag) "
+                + "VALUES (?,?,?,'13800000000','13800000000','脱敏测试地址','是',NOW(),'1')", id + 20, id, "买家" + id);
+    }
+
+    private ResourceRequest.Checkout checkout(long userId, String key) {
+        ResourceRequest.Checkout request = new ResourceRequest.Checkout();
+        request.setTableName("commodity");
+        request.setGoodId(20L);
+        request.setQuantity(1);
+        request.setAddressId(userId + 20);
+        request.setIdempotencyKey(key);
+        request.setPayNow(true);
+        return request;
+    }
+
+    private MockHttpServletRequest request(long userId) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(CurrentUser.USER_ID, userId);
+        request.setAttribute(CurrentUser.ROLE, "student");
+        return request;
+    }
+
+    private BigDecimal money(long userId) {
+        return jdbc.queryForObject("SELECT money FROM student WHERE id = ?", BigDecimal.class, userId);
+    }
+
+    private int stock() {
+        return jdbc.queryForObject("SELECT stock FROM commodity WHERE id = 20", Integer.class);
+    }
+
+    private int count(String table) {
+        String allowedTable = "order".equals(table) ? "`order`" : table;
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + allowedTable, Integer.class);
+    }
+
+    private void assertApi(int expected, Runnable action) {
+        try {
+            action.run();
+        } catch (ApiException exception) {
+            assertEquals(expected, exception.getStatus().value());
+            return;
+        }
+        throw new AssertionError("Expected ApiException " + expected);
+    }
+
+    private List<OrdersEntity> run(List<Callable<OrdersEntity>> calls) throws Exception {
+        List<OrdersEntity> results = new ArrayList<>();
+        for (Future<OrdersEntity> future : start(calls)) {
+            results.add(future.get(30, TimeUnit.SECONDS));
+        }
+        return results;
+    }
+
+    private List<Future<OrdersEntity>> start(List<Callable<OrdersEntity>> calls) throws Exception {
+        pool = Executors.newFixedThreadPool(calls.size());
+        CountDownLatch ready = new CountDownLatch(calls.size());
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<OrdersEntity>> futures = new ArrayList<>();
+        try {
+            for (Callable<OrdersEntity> call : calls) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await(10, TimeUnit.SECONDS);
+                    return call.call();
+                }));
+            }
+            assertTrue(ready.await(20, TimeUnit.SECONDS));
+            start.countDown();
+            return futures;
+        } catch (Exception exception) {
+            pool.shutdown();
+            throw exception;
+        }
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void closeExecutor() {
+        if (pool != null) {
+            pool.shutdownNow();
+        }
+    }
+}

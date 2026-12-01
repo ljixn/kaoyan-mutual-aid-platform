@@ -19,6 +19,22 @@
 				margin-right: 143px;
 				margin-left: 143px;
 			}
+			.rating-panel{
+				margin-top: 20px;
+				padding: 15px;
+				border: 1px solid rgba(255,255,255,0.25);
+				border-radius: 12px;
+				background: rgba(255,255,255,0.92);
+			}
+			.rating-summary{
+				display: flex;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 10px;
+			}
+			.rating-editor{
+				margin-top: 15px;
+			}
 			.avator{
 				width: 30px;
 				height: 30px;
@@ -89,6 +105,7 @@
 								{{detail.price}}元
 							</span>
 						</div>
+						<div class="detail-item"><span>库存：</span><span>{{detail.stock}} 份</span></div>
 
 
 						<div class="detail-item">
@@ -133,6 +150,36 @@
 						
 						<div class="detail-item" style="text-align: right;">
 
+						</div>
+						<div class="detail-item rating-panel">
+							<div class="rating-summary">
+								<span>Rating:</span>
+								<el-rate
+									v-model="ratingSummary.averageRating"
+									disabled
+									allow-half
+									show-score
+									text-color="#ff9900"
+									score-template="{value} / 5">
+								</el-rate>
+								<span class="desc" v-if="ratingSummary.ratingCount > 0">({{ratingSummary.ratingCount}} ratings)</span>
+								<span class="desc" v-else>No ratings yet</span>
+							</div>
+							<div v-if="isLoggedIn" class="rating-editor">
+								<div style="margin-bottom: 10px;">
+									<span style="margin-right: 10px;">Your rating:</span>
+									<el-rate v-model="ratingForm.rating"></el-rate>
+								</div>
+								<el-input
+									type="textarea"
+									:rows="3"
+									placeholder="Share a short comment"
+									v-model="ratingForm.comment">
+								</el-input>
+								<div style="margin-top: 10px;">
+									<el-button type="warning" size="small" @click="submitRating">Submit Rating</el-button>
+								</div>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -232,7 +279,16 @@
 					detailTable: 'material',
 					// 评论列表
 					dataList: [],
-					image: '../../img/avator.png'
+					image: '../../img/avator.png',
+					isLoggedIn: !!localStorage.getItem('Token'),
+					ratingSummary: {
+						averageRating: 0,
+						ratingCount: 0
+					},
+					ratingForm: {
+						rating: 0,
+						comment: ''
+					}
 
 				},
 
@@ -318,7 +374,60 @@
 							});
 						});
 					},
-                    					
+					loadRatingSummary() {
+						layui.http.request('userRating/summary', 'get', {
+							resourceId: this.detail.id,
+							resourceType: this.detailTable
+						}, (res) => {
+							const summary = res.data || {};
+							this.ratingSummary.averageRating = Number(summary.averageRating || 0);
+							this.ratingSummary.ratingCount = Number(summary.ratingCount || 0);
+						});
+					},
+					loadMyRating() {
+						if (!this.isLoggedIn) {
+							return;
+						}
+						layui.http.request('userRating/my', 'get', {
+							resourceId: this.detail.id,
+							resourceType: this.detailTable
+						}, (res) => {
+							const ratingData = res.data || {};
+							this.ratingForm.rating = Number(ratingData.rating || 0);
+							this.ratingForm.comment = ratingData.comment || '';
+						});
+					},
+					submitRating() {
+						if (!this.isLoggedIn) {
+							layer.msg('Please login first', {
+								time: 2000,
+								icon: 5
+							});
+							return;
+						}
+						if (!this.ratingForm.rating) {
+							layer.msg('Please select a rating', {
+								time: 2000,
+								icon: 5
+							});
+							return;
+						}
+
+						layui.http.requestJson('userRating/save', 'post', {
+							resourceId: this.detail.id,
+							resourceType: this.detailTable,
+							rating: this.ratingForm.rating,
+							comment: this.ratingForm.comment
+						}, () => {
+							layer.msg('Rating submitted', {
+								time: 2000,
+								icon: 6
+							});
+							this.loadRatingSummary();
+							this.loadMyRating();
+						});
+					},
+                     					
 					
 				}
 			})
@@ -343,6 +452,8 @@
 					// 详情信息
 					vue.detail = res.data
 					vue.title = vue.detail.title;
+					vue.loadRatingSummary();
+					vue.loadMyRating();
 					
 				});
 

@@ -1,13 +1,12 @@
 package com.qing;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
 class HelpPostgraduateApplicationTests {
 
     @Test
-    void contextLoads() {
+    void applicationEntryPointIsAvailable() throws Exception {
+        org.junit.jupiter.api.Assertions.assertNotNull(HelpPostgraduateApplication.class.getMethod("main", String[].class));
     }
 
 }

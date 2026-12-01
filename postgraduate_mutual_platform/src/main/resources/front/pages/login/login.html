@@ -108,7 +108,7 @@
 						});
 						return false;
 					}
-					http.request(data.role + '/login', 'get', data, function(res) {
+					http.requestJson(data.role + '/login', 'post', data, function(res) {
 						layer.msg('登录成功', {
 							time: 2000,
 							icon: 6
@@ -127,7 +127,10 @@
 							localStorage.setItem('userId', res.data.id);
 							localStorage.setItem('userName', res.data.userName);
 							// 路径访问设置
-							window.location.href = '../../index.html';
+							var redirect = http.getParam('redirect');
+							var localPage = redirect && new URL(redirect, window.location.href);
+							var isLocal = localPage && localPage.origin === window.location.origin && localPage.pathname.indexOf('/postgraduate/front/') === 0;
+							window.location.href = isLocal ? localPage.href : '../../index.html';
 						})
 						
 					});

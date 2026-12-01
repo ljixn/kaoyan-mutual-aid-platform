@@ -8,6 +8,11 @@ import com.qing.entity.ExperienceEntity;
 import com.qing.service.ExperienceService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.ContentRequest;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.*;
+import com.qing.service.ContentCommandService;
+import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,15 +32,25 @@ public class ExperienceController {
     @Autowired
     private ExperienceService experienceService;
 
+    @Autowired
+    private HtmlSanitizer htmlSanitizer;
+
+    @Autowired
+    private ContentCommandService contentCommandService;
+
     /**
      * 前台列表
      * @param params
      * @param experienceEntity
+     * @param request
      * @return
      */
-    @IgnoreAuth
-    @RequestMapping("/list")
-    public R list(@RequestParam Map<String, Object> params, ExperienceEntity experienceEntity){
+    @RequestMapping("/my")
+    public R list(@RequestParam Map<String, Object> params, ExperienceEntity experienceEntity, HttpServletRequest request){
+        params = RequestQuery.sanitize(params, "title", "categoryName", "status", "createdTime");
+        if(!CurrentUser.isAdmin(request)){
+            experienceEntity.setCreatedBy(CurrentUser.id(request));
+        }
         EntityWrapper<ExperienceEntity> ew = new EntityWrapper<>();
         PageUtils page = experienceService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, experienceEntity), params), params));
         return R.ok().put("data",page);
@@ -46,6 +61,20 @@ public class ExperienceController {
      * @return
      */
     @IgnoreAuth
+    @RequestMapping("/list")
+    public R publicList(@RequestParam Map<String, Object> params, ExperienceEntity experienceEntity){
+        params = RequestQuery.sanitize(params, "title", "categoryName", "createdTime");
+        experienceEntity.setStatus("通过");
+        PageUtils page = experienceService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(new EntityWrapper<ExperienceEntity>(), experienceEntity), params), params));
+        if (page.getList() != null) {
+            for (Object item : page.getList()) {
+                ExperienceEntity experience = (ExperienceEntity) item;
+                experience.setContent(htmlSanitizer.richText(experience.getContent()));
+            }
+        }
+        return R.ok().put("data", page);
+    }
+
     @GetMapping("/hotArticleList")
     public ResponseResult hotArticleList(){
         ResponseResult result =  experienceService.hotArticleList();
@@ -70,8 +99,10 @@ public class ExperienceController {
      */
     @IgnoreAuth
     @RequestMapping("/detail/{id}")
-    public R detail(@PathVariable("id") String id){
+    public R detail(@PathVariable("id") String id, HttpServletRequest request){
         ExperienceEntity experience = experienceService.selectById(id);
+        requireVisible(experience, request);
+        experience.setContent(htmlSanitizer.richText(experience.getContent()));
         experience.setClickNum(experience.getClickNum()+1);
         experienceService.updateById(experience);
         return R.ok().put("data", experience);
@@ -82,8 +113,9 @@ public class ExperienceController {
      */
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params,ExperienceEntity experience, HttpServletRequest request){
-        if(!request.getSession().getAttribute("sessionTable").equals("admin")){
-            experience.setCreatedBy((Long) request.getSession().getAttribute("userId"));
+        params = RequestQuery.sanitize(params, "title", "categoryName", "status", "createdTime");
+        if(!CurrentUser.isAdmin(request)){
+            experience.setCreatedBy(CurrentUser.id(request));
         }
         EntityWrapper<ExperienceEntity> ew = new EntityWrapper<ExperienceEntity>();
         PageUtils page = experienceService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, experience), params), params));
@@ -95,24 +127,16 @@ public class ExperienceController {
      * 后端详情
      */
     @RequestMapping("/info/{id}")
-    public R info(@PathVariable("id") String id){
-        ExperienceEntity experience = experienceService.selectById(id);
-        return R.ok().put("data", experience);
+    public R info(@PathVariable("id") String id, HttpServletRequest request){
+        return detail(id, request);
     }
 
     /**
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody ExperienceEntity experience, HttpServletRequest request){
-        experience.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
-        Long userId = (Long) request.getSession().getAttribute("userId");
-        experience.setCreatedBy(userId);
-        experience.setCreatedTime(new Date());
-        experience.setStatus("未审核");
-        experience.setClickNum(0);
-        experience.setStoreNum(0);
-        experienceService.insert(experience);
+    public R save(@Valid @RequestBody ContentRequest.Article requestBody, HttpServletRequest request){
+        contentCommandService.createExperience(requestBody, request);
         return R.ok();
     }
 
@@ -120,9 +144,8 @@ public class ExperienceController {
      * 修改
      */
     @RequestMapping("/update")
-    public R update(@RequestBody ExperienceEntity experience, HttpServletRequest request){
-        experience.setPublishTime(new Date());
-        experienceService.updateById(experience);//全部更新
+    public R update(@Valid @RequestBody ContentRequest.Article requestBody, HttpServletRequest request){
+        contentCommandService.updateExperience(requestBody, request);
         return R.ok();
     }
 
@@ -130,9 +153,19 @@ public class ExperienceController {
      * 删除
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        experienceService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids requestBody, HttpServletRequest request){
+        contentCommandService.requireExperienceOwners(requestBody.getIds(), request);
+        experienceService.deleteBatchIds(requestBody.getIds());
         return R.ok();
+    }
+
+    private void requireVisible(ExperienceEntity experience, HttpServletRequest request) {
+        if (experience == null) throw new ApiException(404, "经验分享不存在");
+        if ("通过".equals(experience.getStatus())) return;
+        if (request.getAttribute(CurrentUser.USER_ID) == null
+                || (!CurrentUser.isAdmin(request) && !CurrentUser.id(request).equals(experience.getCreatedBy()))) {
+            throw new ApiException(404, "经验分享不存在");
+        }
     }
 
 }

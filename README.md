@@ -1,96 +1,165 @@
-# 考研互助平台 - README 文档
+# 考研互助平台
 
-<div align="center">
+考研资讯、经验分享、资料共享、二手交易、论坛和个性化推荐的一体化平台。
 
-项目-考研互助平台 
-版本-1.0.0
-许可证-MIT
+本阶段的重点不是换框架，而是让别人能**启动、操作、测试和核对**这个项目。管理端继续使用 Vue 2，用户端继续使用原生 HTML + Vue 2，后端保持 JDK 8 / Spring Boot 2.2.2。
 
-**一个专为考研学子打造的高效学习与资源共享平台**
+## 最快验收
 
-#项目简介 • #功能特性 • #技术栈 • #快速开始 • #贡献指南
+### 方式一：Docker 一键启动（推荐）
 
-</div>
+只需要安装 Docker Desktop，不需要另外安装 MySQL、JDK 或 Node.js。
 
-## 📖 项目简介
+```powershell
+Copy-Item .env.example .env
+docker compose --env-file .env up --build -d
+docker compose --env-file .env ps
+```
 
-🎓 随着教育行业的蓬勃发展和信息技术的快速进步，通过互联网平台获取高质量学习资料对考研学子变得至关重要。然而，当前网络教育平台普遍存在以下问题：
+等待 `app` 显示 healthy 后访问：
 
-- ❌ 信息质量良莠不齐
-- 📢 垃圾广告泛滥成灾
-- 🎨 界面设计单调乏味
-- 💰 优质资料收费高昂
+- 用户端：<http://localhost:8080/postgraduate/front/index.html>
+- 管理端：<http://localhost:8080/postgraduate/backend/index.html>
+- 用户端登录：<http://localhost:8080/postgraduate/front/pages/login/login.html>
+- 备用登录页：<http://localhost:8080/postgraduate/login.html>
 
-💡 为解决上述痛点，我们开发了**考研互助平台**，旨在为考研学子提供一个纯净、高效、实用的学习与交流环境，显著提升备考效率。
+Compose 会创建隔离的 MySQL 8 数据库，执行完整建表脚本和脱敏演示数据，再启动后端。MySQL 仅保存在 Docker 数据卷中，不依赖电脑里原有的数据库。
 
-## ✨ 功能特性
+```powershell
+# 查看启动失败原因
+docker compose --env-file .env logs app
 
-| 功能模块 | 图标 | 描述 |
-|---------|------|------|
-| 📰 **最新资讯** | 📰 | 实时更新考研政策、院校动态等权威信息 |
-| 📚 **资料共享** | 📚 | 免费获取高质量学习资料，支持上传下载 |
-| 🛒 **二手交易** | 🛒 | 考研书籍、资料循环利用，节约备考成本 |
-| 💬 **研友论坛** | 💬 | 与全国研友交流心得，互助解惑 |
-| 🏆 **经验分享** | 🏆 | 上岸学长学姐真实经验，助力高效备考 |
+# 停止；再加 -v 才会删除演示数据库
+docker compose --env-file .env down
+```
 
-## 🛠️ 技术栈
+`.env.example` 中只有本地演示配置，不包含真实账号、邮箱、手机号或线上密钥。请勿将 `.env` 中的演示密码用于生产环境。
 
-### 前端技术
-- **框架**:  Vue.js - 数据绑定与交互
-- **UI库**:  ElementUI - 界面组件库
-- **开发工具**:  Visual Studio Code
+### 方式二：沿用本地 MySQL 重启后端
 
-### 后端技术
-- **语言**:  Java - 后端开发
-- **数据库**:  MySQL - 数据存储
-- **开发工具**:  IntelliJ IDEA
+本地需要 JDK 8 或 JDK 21（已显式配置 Lombok 注解处理，两种环境均可编译）；Docker 构建固定使用 JDK 8。已有前三阶段数据库时，先备份，再使用 Flyway 自动升级，不需要删除原数据。数据库账号需要对目标库拥有建表和改表权限。
 
-### 开发方法
-- 🔧 **面向对象软件工程方法** - 系统设计与开发
+```powershell
+$env:DB_URL='jdbc:mysql://localhost:3306/kaoyan_platform?characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false'
+$env:DB_USERNAME='root'
+$env:DB_PASSWORD='你的本地数据库密码'
+mvn -f postgraduate_mutual_platform/pom.xml spring-boot:run
+```
 
-## 🚀 快速开始
+第一次启动会执行 `src/main/resources/db/migration` 中的版本化 SQL，后续重启只执行尚未应用的新版本。不要对同一数据库手工重复执行 `database/` 下的旧补丁。
 
-```bash
-# 克隆项目
-git clone https://github.com/Qingshuai2001/Postgraduate-Entrance-Exam-Mutual-Aid-Platform-.git
+另开终端启动管理端开发服务器：
 
-# 进入项目目录
-cd postgraduate-platform
-
-# 安装依赖
-npm install
-
-# 启动开发服务器
+```powershell
+Set-Location admin-ui
+npm ci
 npm run serve
+```
 
-# 构建生产版本
+管理端开发地址为 <http://localhost:8081/>。上传文件默认保存在启动目录的 `static/upload`，可用 `UPLOAD_DIR` 改为绝对路径。
+
+## 演示账号
+
+以下账号仅随 Docker 全新演示库提供，不会写入你已有的本地数据库。
+
+| 角色 | 账号 | 密码 | 可以演示 |
+| --- | --- | --- | --- |
+| 管理员 | `demo_admin` | `DemoPass123!` | 内容审核、分类配置、推荐统计和离线指标 |
+| 考生 | `demo_student` | `DemoPass123!` | 浏览资料、下单、模拟余额支付、收货地址 |
+| 另一考生 | `demo_peer` | `DemoPass123!` | 越权访问、卖家视角、不同用户数据隔离 |
+| 教师 | `demo_teacher` | `DemoPass123!` | 教师登录及共享业务 |
+
+`demo_student` 有演示余额、收货地址和可购买商品。支付只是数据库内的余额变化，**不是真实微信支付或支付宝**。完整点击步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+
+## 自动化验证
+
+```powershell
+# 不需要数据库：领域逻辑、权限、推荐算法等单元测试
+mvn -f postgraduate_mutual_platform/pom.xml test
+
+# 安装并启动 Docker Desktop 后：额外运行真实 MySQL Testcontainers 测试
+mvn -f postgraduate_mutual_platform/pom.xml verify
+
+# 管理端代码检查及生产构建
+Set-Location admin-ui
+npm ci
+npm run lint
 npm run build
 ```
 
-## 🤝 贡献指南
+Testcontainers 会临时启动一个 MySQL 容器，覆盖他人地址越权、重复下单、余额不足回滚、并发购买以及推荐冷启动/候选边界。测试结束自动清理容器，不会修改本地数据库；没有 Docker 时集成测试明确跳过，而不是伪造通过结果。
 
-我们欢迎所有形式的贡献！请参考以下步骤：
+GitHub Actions 在 push / pull request 时执行后端测试、前端 lint 和构建，并通过 Compose 启动整套系统做 HTTP 冒烟检查。配置位于 `.github/workflows/ci.yml`，本地 compose 冒烟脚本位于 `scripts/smoke-test.sh`。
 
-1. Fork 本仓库
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
+本次实际验证：39 个后端单测通过；7 个订单/推荐场景在独立临时 MySQL 8.3 库通过；管理端 lint、单元测试和生产构建通过；全新库首次建表及第二次重启、健康检查、两端页面和 demo 登录通过。本机没有 Docker，故未声称已在本机跑过容器或 GitHub Actions，它们将在有 Docker 的环境执行。
 
-## 📄 许可证
+## 架构与核心流程
 
-本项目采用 MIT 许可证 - 查看 LICENSE 文件了解详情。
+```mermaid
+flowchart LR
+    U[考生 / 教师浏览器] --> F[静态用户端]
+    A[管理员浏览器] --> V[Vue 2 管理端]
+    F --> H[统一请求层 / Token]
+    V --> H
+    H --> S[Spring Security 鉴权]
+    S --> C[Controller / Service]
+    C --> T[事务、权限及幂等校验]
+    T --> M[(MySQL 8)]
+    C --> R[行为聚合与推荐]
+    R --> M
+    M --> L[Flyway 版本化迁移]
+```
 
+```mermaid
+sequenceDiagram
+    participant B as 买家
+    participant API as 下单接口
+    participant DB as MySQL 事务
+    B->>API: 商品、数量、地址、幂等键
+    API->>DB: 锁定商品和账户，检查地址归属
+    alt 已存在相同幂等键
+        DB-->>B: 返回原订单，不重复扣款
+    else 余额或库存不足
+        DB-->>B: 整笔回滚，不生成成功订单
+    else 校验通过
+        DB->>DB: 条件扣余额、扣库存、保存价格快照
+        DB-->>B: 返回模拟支付订单
+    end
+```
 
----
+推荐链路为“浏览/收藏/评分/购买行为 → 去重和时间衰减 → 协同过滤 → 冷启动热门补充 → 按批次发布”。后台只展示真实统计及时间切分离线评估，不编造提升率。
 
-<div align="center">
+## 目录与配置
 
-**为考研学子助力，让备考之路更顺畅** ✨
+- `admin-ui`：Vue 2 + Element UI 管理端；包含公共请求层、路由鉴权和通用 CRUD 组件。
+- `postgraduate_mutual_platform`：Spring Boot + MyBatis 后端及静态用户前台。
+- `postgraduate_mutual_platform/src/main/resources/db/migration`：完整脱敏 DDL 和 Flyway 迁移。
+- `database`：面向前三阶段旧库的补丁；新环境以 Flyway 为准。
+- `.env.example`：可提交的环境变量模板；真实 `.env` 已被 `.gitignore` 排除。
+- `compose.yml`：MySQL、迁移、后端、前端构建及健康检查的一键编排。
 
-如果这个项目对您有帮助，请给我们一个 ⭐️ 支持！
+| 配置 | 默认值 / 说明 |
+| --- | --- |
+| `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接；生产环境必须显式设置 |
+| `MYSQL_DATABASE`、`MYSQL_ROOT_PASSWORD` | Compose 全新演示库名称与 root 密码 |
+| `CORS_ALLOWED_ORIGINS` | 允许的前端源，多个源以逗号分隔 |
+| `UPLOAD_DIR` | 上传目录，默认 `static/upload` |
+| `DEMO_RECHARGE_ENABLED` | 测试充值开关，默认 `false`，生产禁止开启 |
+| `RECOMMENDATION_TOP_K` 等 | 推荐条数、行为阈值、时间衰减和评估参数 |
 
-</div>
+新密码使用 BCrypt，长度至少 8 位；历史明文密码仅用于兼容登录，修改密码后迁移。上传限制 5MB 并校验文件头，富文本经过白名单过滤。接口使用 HTTP 400/401/403/404/409/413 区分参数错误、未登录、越权、不存在、状态冲突和文件过大。
 
----
+## 原项目与个人改动
 
+原项目：<https://github.com/Qingshuai2001/Postgraduate-Entrance-Exam-Mutual-Aid-Platform->。原始代码提供基础前后台页面、CRUD、交易和内容模块。本仓库当前工作区在此基础上的个人改动如下，不将原项目功能声称为个人原创。
+
+- **安全与数据一致性**：Token/RBAC、资源归属校验、服务端计价、订单幂等、库存与余额事务、上传及富文本校验。
+- **推荐闭环**：行为去重、时间衰减、冷启动、批次发布和真实离线评估。
+- **工程可验证性（本阶段）**：完整脱敏 SQL、Flyway、环境变量模板、Compose、Testcontainers、GitHub Actions 和验收文档。
+- **前端可维护性（本阶段）**：统一请求与错误处理、路由鉴权、通用 CRUD 组件；保留 Vue 2，避免无收益重写。
+
+## 在线 Demo / 录屏
+
+当前尚未部署公网 Demo，也未附真实录屏，因此不提供虚构链接。可用 Docker 在本地完整演示，并按 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) 录制约 3 分钟视频。发布后可在此处补充实际 URL 和录屏文件链接。
+
+旧版 Spring Boot / Shiro 等依赖仍有历史包袱；本次没有为了“技术新”机械升级。生产部署前仍应单独规划依赖升级、真实支付、密钥管理和安全回归。

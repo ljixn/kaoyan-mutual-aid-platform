@@ -41,16 +41,12 @@ public class MaterialCategoryEntity<T> implements Serializable {
 	 */
 					
 	private String categoryName;
-
-	private String description;
-
-	private String status;
 	
 	@JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")
 	@DateTimeFormat
 	private Date createdTime;
 
-	private String delFlag;
-
-
+	@JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")
+	@DateTimeFormat
+	private Date updatedTime;
 }

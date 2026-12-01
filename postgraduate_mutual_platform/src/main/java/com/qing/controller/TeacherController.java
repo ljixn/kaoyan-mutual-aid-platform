@@ -4,20 +4,24 @@ package com.qing.controller;
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
 import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
-import com.qing.entity.StudentEntity;
 import com.qing.entity.TeacherEntity;
-import com.qing.entity.TokenEntity;
 import com.qing.service.TeacherService;
 import com.qing.service.TokenService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.AccountDto;
+import com.qing.dto.LoginRequest;
+import com.qing.dto.ResourceRequest;
+import com.qing.dto.UserView;
+import com.qing.security.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.util.Arrays;
+import javax.validation.Valid;
 import java.util.Date;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @Author QingShuai
@@ -33,6 +37,15 @@ public class TeacherController {
     @Autowired
     private TokenService tokenService;
 
+    @Autowired
+    private PasswordService passwordService;
+
+    @Autowired
+    private AccountSupport accountSupport;
+
+    @Autowired
+    private OwnershipService ownershipService;
+
 
     /**
      * 登录
@@ -42,15 +55,14 @@ public class TeacherController {
      * @return
      */
     @IgnoreAuth
-    @RequestMapping(value = "/login")
-    public R login(String account, String password, HttpServletRequest request) {
+    @PostMapping(value = "/login")
+    public R login(@Valid @RequestBody LoginRequest request) {
+        String account = request.getAccount();
+        String password = request.getPassword();
         TeacherEntity teacher = teacherService.selectOne(new EntityWrapper<TeacherEntity>().eq("account", account));
-        if(teacher==null || !teacher.getPassword().equals(password)) {
-            return R.error("账号或密码不正确");
+        if(teacher==null || !passwordService.matches(password, teacher.getPassword())) {
+            throw new ApiException(401, "账号或密码不正确");
         }
-        request.getSession().setAttribute("userId",teacher.getId());
-//        request.getSession().setAttribute("role","teacher");
-        request.getSession().setAttribute("userName",teacher.getUserName());
         String token = tokenService.generateToken(teacher.getId(), account,"teacher", "teacher" );
         return R.ok().put("token", token);
     }
@@ -58,40 +70,23 @@ public class TeacherController {
     @IgnoreAuth
     @RequestMapping(value = "/autoLogin")
     public R autoLogin(String account, HttpServletRequest request) {
-        TeacherEntity teacher = teacherService.selectOne(new EntityWrapper<TeacherEntity>().eq("account", account));
-        if(teacher==null) {
-            return R.error("账号或密码不正确");
-        }
-        request.getSession().setAttribute("userId",teacher.getId());
-//        request.getSession().setAttribute("role","student");
-        request.getSession().setAttribute("sessionTable","teacher");
-        request.getSession().setAttribute("userName",teacher.getUserName());
-
-//        String token = tokenService.generateToken(teacher.getId(), account,"teacher", "teacher" );
-//        return R.ok().put("token", token);
-        EntityWrapper<TokenEntity> tokenWrapper = new EntityWrapper<>();
-        TokenEntity token1 = tokenService.selectOne(tokenWrapper.eq("account", teacher.getAccount()));
-        String token = token1.getToken();
-        return R.ok().put("token", token);
+        throw new ApiException(403, "自动登录已关闭，请使用账号密码登录");
     }
 
-    @IgnoreAuth
-    @RequestMapping("/logout")
-    public R logout(HttpServletRequest request) {
-        request.getSession().invalidate();
-        return R.ok("退出成功");
+    @PostMapping("/logout")
+    public R logout() {
+        return R.ok("退出成功，请清除本地 Token");
     }
 
     /**
      * 获取用户的session用户信息
      */
-    @IgnoreAuth
     @RequestMapping("/session")
     public R getCurrUser(HttpServletRequest request){
-        Long id = (Long)request.getSession().getAttribute("userId");
-        request.getSession().setAttribute("sessionTable","teacher");
-        TeacherEntity teacher = teacherService.selectById(id);
-        return R.ok().put("data",teacher);
+        if (!"teacher".equals(CurrentUser.role(request)) && !CurrentUser.isAdmin(request)) {
+            throw new ApiException(403, "无权访问该账户");
+        }
+        return R.ok().put("data", UserView.of(requireTeacher(CurrentUser.id(request))));
     }
 
     /**
@@ -99,13 +94,12 @@ public class TeacherController {
      */
     @IgnoreAuth
     @RequestMapping("/register")
-    public R register(@RequestBody TeacherEntity teacherEntity){
-        TeacherEntity teacher = teacherService.selectOne(new EntityWrapper<TeacherEntity>().eq("account", teacherEntity.getAccount()));
-        if(teacher!=null) {
-            return R.error("注册用户已存在");
+    public R register(@Valid @RequestBody AccountDto.TeacherRegister request){
+        if(teacherService.selectOne(new EntityWrapper<TeacherEntity>().eq("account", request.getAccount())) != null) {
+            throw new ApiException(409, "注册用户已存在");
         }
-        Long uId = new Date().getTime();
-        teacherEntity.setId(uId);
+        TeacherEntity teacherEntity = accountSupport.register(request);
+        teacherEntity.setId(new Date().getTime());
         teacherEntity.setCreatedTime(new Date());
         teacherService.insert(teacherEntity);
         return R.ok();
@@ -116,11 +110,14 @@ public class TeacherController {
      * 修改
      */
     @RequestMapping("/update")
-    public R update(@RequestBody TeacherEntity teacherEntity, HttpServletRequest request){
-        if(!request.getSession().getAttribute("sessionTable").equals("admin")){
-            Long userId = (Long) request.getSession().getAttribute("userId");
-            teacherEntity.setId(userId);
+    public R update(@Valid @RequestBody AccountDto.TeacherUpdate requestBody, HttpServletRequest request){
+        boolean admin = CurrentUser.isAdmin(request);
+        Long id = admin && requestBody.getId() != null ? requestBody.getId() : CurrentUser.id(request);
+        if (!admin && !"teacher".equals(CurrentUser.role(request))) {
+            throw new ApiException(403, "无权修改该账户");
         }
+        TeacherEntity teacherEntity = requireTeacher(id);
+        accountSupport.update(teacherEntity, requestBody, admin);
         teacherService.updateById(teacherEntity);//全部更新
         return R.ok();
     }
@@ -128,36 +125,38 @@ public class TeacherController {
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params, TeacherEntity teacher, HttpServletRequest request){
         EntityWrapper<TeacherEntity> ew = new EntityWrapper<TeacherEntity>();
-        PageUtils page = teacherService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, teacher), params), params));
+        Map<String, Object> safeParams = RequestQuery.sanitize(params, "userName", "account", "position", "phone");
+        PageUtils page = teacherService.queryPage(safeParams, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, teacher), safeParams), safeParams));
+        page.setList(page.getList().stream().map(item -> UserView.of((TeacherEntity)item)).collect(Collectors.toList()));
         return R.ok().put("data", page);
     }
 
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        teacherService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids request){
+        teacherService.deleteBatchIds(request.getIds());
         return R.ok();
     }
 
-    @IgnoreAuth
     @RequestMapping("/info/{id}")
-    public R info(@PathVariable("id") String id){
-        TeacherEntity teacher = teacherService.selectById(id);
-        return R.ok().put("data", teacher);
+    public R info(@PathVariable("id") Long id, HttpServletRequest request){
+        ownershipService.requireAdmin(request);
+        return R.ok().put("data", UserView.of(requireTeacher(id)));
     }
 
     /**
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody TeacherEntity teacher, HttpServletRequest request){
-        teacher.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
-        TeacherEntity user = teacherService.selectOne(new EntityWrapper<TeacherEntity>().eq("account", teacher.getAccount()));
-        if(user!=null) {
-            return R.error("用户已存在");
+    public R save(@Valid @RequestBody AccountDto.TeacherRegister request){
+        return register(request);
+    }
+
+    private TeacherEntity requireTeacher(Long id) {
+        TeacherEntity teacher = teacherService.selectById(id);
+        if (teacher == null) {
+            throw new ApiException(404, "用户不存在");
         }
-        teacher.setCreatedTime(new Date());
-        teacherService.insert(teacher);
-        return R.ok();
+        return teacher;
     }
 }
 

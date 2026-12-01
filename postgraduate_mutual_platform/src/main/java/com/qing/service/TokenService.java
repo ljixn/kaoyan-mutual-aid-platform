@@ -14,4 +14,6 @@ public interface TokenService extends IService<TokenEntity> {
    	String generateToken(Long userId,String account,String tableName, String role);
 
 	TokenEntity getTokenEntity(String token);
+
+	void revokeToken(Long userId, String role);
 }

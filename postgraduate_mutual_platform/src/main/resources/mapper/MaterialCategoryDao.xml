@@ -7,8 +7,7 @@
     <resultMap type="com.qing.entity.MaterialCategoryEntity" id="materialcategoryMap">
         <result property="categoryName" column="categoryName"/>
         <result property="createdTime" column="createdTime"/>
-        <result property="status" column="status"/>
-        <result property="description" column="description"/>
+        <result property="updatedTime" column="updatedTime"/>
     </resultMap>
 
 

@@ -8,6 +8,10 @@ import com.qing.entity.InformationEntity;
 import com.qing.service.InformationService;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
+import com.qing.dto.ContentRequest;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.*;
+import javax.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +33,12 @@ public class InformationController {
     @Autowired
     private InformationService informationService;
 
+    @Autowired
+    private OwnershipService ownershipService;
+
+    @Autowired
+    private HtmlSanitizer htmlSanitizer;
+
     /**
      * 前台列表
      * @param params
@@ -38,6 +48,7 @@ public class InformationController {
     @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params, InformationEntity informationEntity){
+        params = RequestQuery.sanitize(params, "title", "categoryName", "status");
         EntityWrapper<InformationEntity> ew = new EntityWrapper<>();
         PageUtils page = informationService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, informationEntity), params), params));
         return R.ok().put("data",page);
@@ -75,8 +86,11 @@ public class InformationController {
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") String id){
         InformationEntity Information = informationService.selectById(id);
+        if (Information == null) {
+            throw new ApiException(404, "资讯不存在");
+        }
+        Information.setContent(htmlSanitizer.richText(Information.getContent()));
         Information.setClickNum(Information.getClickNum()+1);
-        Information.setClickTime(new Date());
         informationService.updateById(Information);
         return R.ok().put("data", Information);
     }
@@ -86,6 +100,8 @@ public class InformationController {
      */
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params,InformationEntity information, HttpServletRequest request){
+        ownershipService.requireAdmin(request);
+        params = RequestQuery.sanitize(params, "title", "categoryName", "status");
         EntityWrapper<InformationEntity> ew = new EntityWrapper<InformationEntity>();
         PageUtils page = informationService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, information), params), params));
         return R.ok().put("data", page);
@@ -98,7 +114,6 @@ public class InformationController {
     public R info(@PathVariable("id") String id) {
         InformationEntity information = informationService.selectById(id);
         information.setClickNum(information.getClickNum() + 1);
-        information.setClickTime(new Date());
         informationService.updateById(information);
         return R.ok().put("data", information);
 
@@ -108,11 +123,17 @@ public class InformationController {
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody InformationEntity information, HttpServletRequest request){
+    public R save(@Valid @RequestBody ContentRequest.Information requestBody, HttpServletRequest request){
+        ownershipService.requireAdmin(request);
+        InformationEntity information = new InformationEntity();
+        information.setTitle(htmlSanitizer.plainText(requestBody.getTitle()));
+        information.setCategoryName(requestBody.getCategoryName());
+        information.setPicture(requestBody.getPicture());
+        information.setContent(htmlSanitizer.richText(requestBody.getContent()));
+        information.setClickNum(0);
         information.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         information.setCreatedTime(new Date());
-        Long userId = (Long) request.getSession().getAttribute("userId");
-        information.setCreatedBy(userId);
+        information.setCreatedBy(CurrentUser.id(request));
         information.setStatus("正常");
         informationService.insert(information);
         return R.ok();
@@ -123,7 +144,15 @@ public class InformationController {
      * 修改
      */
     @RequestMapping("/update")
-    public R update(@RequestBody InformationEntity information, HttpServletRequest request){
+    public R update(@Valid @RequestBody ContentRequest.Information requestBody, HttpServletRequest request){
+        ownershipService.requireAdmin(request);
+        ownershipService.requireOwned("information", requestBody.getId(), request);
+        InformationEntity information = informationService.selectById(requestBody.getId());
+        if (information == null) throw new ApiException(404, "资讯不存在");
+        information.setTitle(htmlSanitizer.plainText(requestBody.getTitle()));
+        information.setCategoryName(requestBody.getCategoryName());
+        information.setPicture(requestBody.getPicture());
+        information.setContent(htmlSanitizer.richText(requestBody.getContent()));
         information.setUpdatedTime(new Date());
         informationService.updateById(information);//全部更新
         return R.ok();
@@ -134,8 +163,9 @@ public class InformationController {
      * 删除
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        informationService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids request, HttpServletRequest servletRequest){
+        ownershipService.requireAdmin(servletRequest);
+        informationService.deleteBatchIds(request.getIds());
         return R.ok();
     }
 }

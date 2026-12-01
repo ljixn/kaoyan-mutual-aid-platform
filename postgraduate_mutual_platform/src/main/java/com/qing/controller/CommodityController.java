@@ -4,8 +4,13 @@ import com.baomidou.mybatisplus.mapper.EntityWrapper;
 import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.CommodityEntity;
-import com.qing.entity.CommodityEntity;
+import com.qing.dto.ContentRequest;
+import com.qing.dto.ResourceRequest;
+import com.qing.security.*;
+import com.qing.service.ContentCommandService;
+import javax.validation.Valid;
 import com.qing.service.CommodityService;
+import com.qing.utils.PictureResolver;
 import com.qing.utils.MPUtil;
 import com.qing.utils.PageUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,14 +32,34 @@ public class CommodityController {
     @Autowired
     private CommodityService commodityService;
 
+    @Autowired
+    private ContentCommandService contentCommandService;
+
+    @Autowired
+    private OwnershipService ownershipService;
+
+    @Autowired
+    private HtmlSanitizer htmlSanitizer;
+
     /**
      * 前端列表
      */
     @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params, CommodityEntity commodityEntity){
+        params = RequestQuery.sanitize(params, "name", "categoryName", "status", "createdTime");
+        commodityEntity.setStatus("通过");
         EntityWrapper<CommodityEntity> ew = new EntityWrapper<CommodityEntity>();
         PageUtils page = commodityService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, commodityEntity), params), params));
+        if (page.getList() != null) {
+            for (Object item : page.getList()) {
+                if (item instanceof CommodityEntity) {
+                    CommodityEntity commodity = (CommodityEntity) item;
+                    commodity.setPicture(PictureResolver.resolveCommodityPicture(commodity.getName(), commodity.getPicture()));
+                    commodity.setIntroduction(htmlSanitizer.richText(commodity.getIntroduction()));
+                }
+            }
+        }
         return R.ok().put("data", page);
     }
 
@@ -43,8 +68,11 @@ public class CommodityController {
      */
     @IgnoreAuth
     @RequestMapping("/detail/{id}")
-    public R detail(@PathVariable("id") String id){
+    public R detail(@PathVariable("id") String id, HttpServletRequest request){
         CommodityEntity commodityEntity = commodityService.selectById(id);
+        requireVisible(commodityEntity, request);
+        commodityEntity.setPicture(PictureResolver.resolveCommodityPicture(commodityEntity.getName(), commodityEntity.getPicture()));
+        commodityEntity.setIntroduction(htmlSanitizer.richText(commodityEntity.getIntroduction()));
         return R.ok().put("data", commodityEntity);
     }
 
@@ -54,24 +82,9 @@ public class CommodityController {
      * @param id
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/info/{id}")
-    public R info(@PathVariable("id") String id){
-        CommodityEntity commodityEntity = commodityService.selectById(id);
-        return R.ok().put("data", commodityEntity);
-    }
-
-    /**
-     * 发货：修改商品状态为已发货
-     * @param id
-     * @return
-     */
-    @RequestMapping("/delivery/{id}")
-    public R delivery(@PathVariable("id") String id){
-        CommodityEntity commodityEntity = commodityService.selectById(id);
-        commodityEntity.setStatus("已发货");
-        commodityService.updateById(commodityEntity);
-        return R.ok();
+    public R info(@PathVariable("id") String id, HttpServletRequest request){
+        return detail(id, request);
     }
 
     /**
@@ -81,8 +94,8 @@ public class CommodityController {
      * @return
      */
     @RequestMapping("/update")
-    public R update(@RequestBody CommodityEntity commodityEntity, HttpServletRequest request){
-        commodityService.updateById(commodityEntity);//全部更新
+    public R update(@Valid @RequestBody ContentRequest.Commodity requestBody, HttpServletRequest request){
+        contentCommandService.updateCommodity(requestBody, request);
         return R.ok();
     }
 
@@ -92,10 +105,8 @@ public class CommodityController {
      * @return
      */
     @RequestMapping("/update/{id}")
-    public R updateById(@PathVariable("id") String id){
-        CommodityEntity commodityEntity = commodityService.selectById(id);
-        commodityEntity.setStatus("已下架");
-        commodityService.updateById(commodityEntity);//全部更新
+    public R updateById(@PathVariable("id") Long id, HttpServletRequest request){
+        contentCommandService.changeCommodityStatus(id, "已下架", request);
         return R.ok();
     }
 
@@ -104,8 +115,9 @@ public class CommodityController {
      */
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params,CommodityEntity commodity, HttpServletRequest request){
-        if(!request.getSession().getAttribute("sessionTable").equals("admin")){
-            commodity.setCreatedBy((Long) request.getSession().getAttribute("userId"));
+        params = RequestQuery.sanitize(params, "name", "categoryName", "status", "createdTime");
+        if(!CurrentUser.isAdmin(request)){
+            commodity.setCreatedBy(CurrentUser.id(request));
         }
         EntityWrapper<CommodityEntity> ew = new EntityWrapper<CommodityEntity>();
         PageUtils page = commodityService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, commodity), params), params));
@@ -117,13 +129,8 @@ public class CommodityController {
      * 后端保存
      */
     @RequestMapping("/save")
-    public R save(@RequestBody CommodityEntity commodity, HttpServletRequest request){
-        commodity.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
-        Long userId = (Long) request.getSession().getAttribute("userId");
-        commodity.setCreatedBy(userId);
-        commodity.setStatus("未审核");
-        commodity.setCreatedTime(new Date());
-        commodityService.insert(commodity);
+    public R save(@Valid @RequestBody ContentRequest.Commodity requestBody, HttpServletRequest request){
+        contentCommandService.createCommodity(requestBody, request);
         return R.ok();
     }
 
@@ -131,8 +138,20 @@ public class CommodityController {
      * 删除
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
-        commodityService.deleteBatchIds(Arrays.asList(ids));
+    public R delete(@Valid @RequestBody ResourceRequest.Ids requestBody, HttpServletRequest request){
+        for (Long id : requestBody.getIds()) {
+            ownershipService.requireOwned("commodity", id, request);
+        }
+        commodityService.deleteBatchIds(requestBody.getIds());
         return R.ok();
+    }
+
+    private void requireVisible(CommodityEntity commodity, HttpServletRequest request) {
+        if (commodity == null) throw new ApiException(404, "商品不存在");
+        if ("通过".equals(commodity.getStatus())) return;
+        if (request.getAttribute(CurrentUser.USER_ID) == null
+                || (!CurrentUser.isAdmin(request) && !CurrentUser.id(request).equals(commodity.getCreatedBy()))) {
+            throw new ApiException(404, "商品不存在");
+        }
     }
 }
