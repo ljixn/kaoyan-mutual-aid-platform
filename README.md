@@ -1,5 +1,7 @@
 # 考研互助平台
 
+[![CI](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/workflows/ci.yml)
+
 考研资讯、经验分享、资料共享、二手交易、论坛和个性化推荐的一体化平台。
 
 本阶段的重点不是换框架，而是让别人能**启动、操作、测试和核对**这个项目。管理端继续使用 Vue 2，用户端继续使用原生 HTML + Vue 2，后端保持 JDK 8 / Spring Boot 2.2.2。
@@ -91,7 +93,9 @@ Testcontainers 会临时启动一个 MySQL 容器，覆盖他人地址越权、�
 
 GitHub Actions 在 push / pull request 时执行后端测试、前端 lint 和构建，并通过 Compose 启动整套系统做 HTTP 冒烟检查。配置位于 `.github/workflows/ci.yml`，本地 compose 冒烟脚本位于 `scripts/smoke-test.sh`。
 
-本次实际验证：39 个后端单测通过；8 个订单/推荐场景在独立临时 MySQL 8.3 库通过；管理端 lint、单元测试和生产构建通过；全新库首次建表及第二次重启、健康检查、两端页面和 demo 登录通过。本机没有 Docker，故未声称已在本机跑过容器或 GitHub Actions，它们将在有 Docker 的环境执行。
+本机本轮验证中，39 个后端单测通过；13 个订单/推荐场景在独立临时 MySQL 8.3 库通过，包含演示数据、推荐批次发布和卖家订单列表；管理端 lint、单元测试和生产构建通过。全新库首次建表及第二次重启、健康检查、两端页面和 demo 登录也已通过。
+
+已核验提交 `30038ba` 的 GitHub Actions 运行结果，后端测试（含真实 MySQL Testcontainers）、前端 lint 与构建、Docker Compose 启动冒烟检查三项均通过。[查看该次运行记录](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/runs/46572760153)。
 
 ## 架构与核心流程
 
