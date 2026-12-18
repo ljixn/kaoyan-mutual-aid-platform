@@ -20,6 +20,9 @@ public class RecommendationResultStore {
     public void publish(Long userId, String batchId, List<RecommendationEntity> recommendations) {
         String activeBatch = recommendationDao.findActiveBatchId(userId);
         if (!recommendations.isEmpty()) {
+            for (RecommendationEntity recommendation : recommendations) {
+                recommendation.setBatchId(batchId);
+            }
             recommendationDao.insertBatch(recommendations);
         }
         recommendationDao.createBatch(batchId, userId);
