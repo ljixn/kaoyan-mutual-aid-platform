@@ -33,5 +33,22 @@
         <where> 1=1 ${ew.sqlSegment}</where>
 	</select>
 
+    <select id="selectSellerCompletedOrders" resultType="com.qing.entity.view.OrdersView">
+        SELECT `order`.* FROM `order`
+        WHERE table_name = #{tableName} AND status = '已完成' AND del_flag = '1'
+        <choose>
+            <when test="tableName == 'commodity'">
+                AND EXISTS (SELECT 1 FROM commodity product
+                    WHERE product.id = `order`.good_id AND product.created_by = #{sellerId})
+            </when>
+            <when test="tableName == 'material'">
+                AND EXISTS (SELECT 1 FROM material product
+                    WHERE product.id = `order`.good_id AND product.created_by = #{sellerId})
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+        ${ew.sqlSegment}
+    </select>
+
 	
 </mapper>

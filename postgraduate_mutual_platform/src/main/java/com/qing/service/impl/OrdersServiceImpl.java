@@ -48,20 +48,7 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersDao, OrdersEntity> impl
 
     @Override
     public PageUtils queryDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,Long userId) {
-        Page<OrdersEntity> page =new Query<OrdersEntity>(params).getPage();
-        EntityWrapper<CommodityEntity> ew = new EntityWrapper<>();
-        List<CommodityEntity> commodityList = commodityService.selectList(ew.eq("created_by", userId).eq("status", "已下架"));
-        List<OrdersEntity> ordersEntityList = new ArrayList<>();
-        for (CommodityEntity commodityEntity : commodityList) {
-            EntityWrapper<OrdersEntity> wrap = new EntityWrapper<>();
-            OrdersEntity orders = this.selectOne(wrap.eq("good_id", commodityEntity.getId()).eq("status", "已完成"));
-            ordersEntityList.add(orders);
-        }
-        page.setRecords(ordersEntityList);
-        page.setTotal(ordersEntityList.size());
-        PageUtils pageUtil = new PageUtils(page);
-
-        return pageUtil;
+        return querySellerCompletedPage(params, wrapper, "commodity", userId);
     }
 
     @Override
@@ -98,19 +85,13 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersDao, OrdersEntity> impl
 
     @Override
     public PageUtils queryDeliveryMaterialPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId) {
-        Page<OrdersEntity> page =new Query<OrdersEntity>(params).getPage();
-        EntityWrapper<MaterialEntity> ew = new EntityWrapper<>();
-        List<MaterialEntity> materialList = materialService.selectList(ew.eq("created_by", userId).eq("status", "已下架"));
-        List<OrdersEntity> ordersEntityList = new ArrayList<>();
-        for (MaterialEntity materialEntity : materialList) {
-            EntityWrapper<OrdersEntity> wrap = new EntityWrapper<>();
-            OrdersEntity orders = this.selectOne(wrap.eq("good_id", materialEntity.getId()).eq("status", "已完成"));
-            ordersEntityList.add(orders);
-        }
-        page.setRecords(ordersEntityList);
-        page.setTotal(ordersEntityList.size());
-        PageUtils pageUtil = new PageUtils(page);
+        return querySellerCompletedPage(params, wrapper, "material", userId);
+    }
 
-        return pageUtil;
+    private PageUtils querySellerCompletedPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                              String tableName, Long userId) {
+        Page<OrdersView> page = new Query<OrdersView>(params).getPage();
+        page.setRecords(baseMapper.selectSellerCompletedOrders(page, tableName, userId, wrapper));
+        return new PageUtils(page);
     }
 }

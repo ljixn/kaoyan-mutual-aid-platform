@@ -82,6 +82,8 @@ public class OrdersController {
      */
     @RequestMapping("/finishCommodity")
     public R delivery(@RequestParam Map<String, Object> params, OrdersEntity order, HttpServletRequest request){
+        params = RequestQuery.sanitize(params, "id", "orderId", "goodName", "createdTime");
+        order.setStatus(OrderStatus.COMPLETED.label());
         Long userId = CurrentUser.id(request);
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
         PageUtils page = ordersService.queryDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params),userId);
@@ -97,6 +99,8 @@ public class OrdersController {
      */
     @RequestMapping("/finishMaterial")
     public R delivery1(@RequestParam Map<String, Object> params, OrdersEntity order, HttpServletRequest request){
+        params = RequestQuery.sanitize(params, "id", "orderId", "goodName", "createdTime");
+        order.setStatus(OrderStatus.COMPLETED.label());
         Long userId = CurrentUser.id(request);
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
         PageUtils page = ordersService.queryDeliveryMaterialPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params),userId);

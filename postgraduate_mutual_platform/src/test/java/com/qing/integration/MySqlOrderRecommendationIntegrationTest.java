@@ -11,6 +11,8 @@ import com.qing.service.RecommendationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -36,7 +39,9 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -196,6 +201,83 @@ class MySqlOrderRecommendationIT {
         assertEquals("SIMULATED_REFUND", refunded.getPaymentMethod());
         assertEquals(0, money(10L).compareTo(new BigDecimal("100.00")));
         assertEquals(5, stock());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"commodity", "material"})
+    void sellerCompletedListsReturnOwnedOrdersWithFilteringAndPagination(String tableName) throws Exception {
+        jdbc.update("INSERT INTO commodity (id,name,price,stock,created_by,created_time,status,del_flag) VALUES "
+                + "(21,'其他卖家商品',10,5,888,NOW(),'通过','1'),"
+                + "(22,'已下架但无订单',10,5,999,NOW(),'已下架','1'),"
+                + "(23,'尚未完成交易',10,5,999,NOW(),'通过','1'),"
+                + "(24,'已售罄商品',10,0,999,NOW(),'已购买','1')");
+        jdbc.update("INSERT INTO material (id,title,price,stock,created_by,created_time,status,del_flag) VALUES "
+                + "(20,'当前资料名称',10,5,999,NOW(),'通过','1'),"
+                + "(21,'其他卖家资料',10,5,888,NOW(),'通过','1'),"
+                + "(22,'已下架但无订单',10,5,999,NOW(),'已下架','1'),"
+                + "(23,'尚未完成交易',10,5,999,NOW(),'通过','1'),"
+                + "(24,'已售罄资料',10,0,999,NOW(),'已购买','1')");
+        for (String resourceType : Arrays.asList("commodity", "material")) {
+            int orderIdBase = "commodity".equals(resourceType) ? 100 : 200;
+            addSellerOrder(orderIdBase + 1, resourceType, 20, "已完成", "1");
+            addSellerOrder(orderIdBase + 2, resourceType, 20, "已完成", "1");
+            addSellerOrder(orderIdBase + 3, resourceType, 24, "已完成", "1");
+            addSellerOrder(orderIdBase + 4, resourceType, 21, "已完成", "1");
+            addSellerOrder(orderIdBase + 5, resourceType, 20, "已完成", "0");
+            addSellerOrder(orderIdBase + 6, resourceType, 23, "已支付", "1");
+            addSellerOrder(orderIdBase + 7, resourceType, 23, "已发货", "1");
+            addSellerOrder(orderIdBase + 8, resourceType, 23, "已退款", "1");
+        }
+        jdbc.update("INSERT INTO token (user_id,account,table_name,role,token,expired_time,created_time) VALUES "
+                + "(999,'seller','student','student','seller-list-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW()),"
+                + "(10,'buyer10','student','student','empty-seller-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())");
+        String endpoint = "commodity".equals(tableName) ? "/orders/finishCommodity" : "/orders/finishMaterial";
+        int firstOrderId = "commodity".equals(tableName) ? 101 : 201;
+
+        mockMvc.perform(get(endpoint).header("Token", "seller-list-token")
+                        .param("tableName", tableName).param("page", "1").param("limit", "2")
+                        .param("sort", "id").param("order", "asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.totalPage").value(2))
+                .andExpect(jsonPath("$.data.list", hasSize(2)))
+                .andExpect(jsonPath("$.data.list[0].id").value(firstOrderId))
+                .andExpect(jsonPath("$.data.list[1].id").value(firstOrderId + 1))
+                .andExpect(jsonPath("$.data.list[0].tableName").value(tableName))
+                .andExpect(jsonPath("$.data.list[0].goodName").value("snapshot-20"))
+                .andExpect(jsonPath("$.data.list[0].picture").value("snapshot.png"))
+                .andExpect(jsonPath("$.data.list[0].quantity").value(2))
+                .andExpect(jsonPath("$.data.list[0].totalPrice").value(20.0))
+                .andExpect(jsonPath("$.data.list[0].status").value("已完成"));
+        mockMvc.perform(get(endpoint).header("Token", "seller-list-token")
+                        .param("page", "2").param("limit", "2").param("sort", "id").param("order", "asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.list", hasSize(1)))
+                .andExpect(jsonPath("$.data.list[0].id").value(firstOrderId + 2));
+        mockMvc.perform(get(endpoint).header("Token", "seller-list-token").param("goodName", "%snapshot-20%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list", hasSize(2)));
+        mockMvc.perform(get(endpoint).header("Token", "seller-list-token")
+                        .param("orderId", "%history-" + firstOrderId + "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(firstOrderId));
+        mockMvc.perform(get(endpoint).header("Token", "empty-seller-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.list", hasSize(0)));
+        mockMvc.perform(get(endpoint).header("Token", "seller-list-token").param("sort", "id desc, user_id"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private void addSellerOrder(int id, String tableName, int goodId, String status, String delFlag) {
+        jdbc.update("INSERT INTO `order` (id,order_id,table_name,user_id,user_name,phone,good_id,good_name,picture,"
+                        + "quantity,total_price,price,status,idempotency_key,payment_method,detail_address,created_time,del_flag) "
+                        + "VALUES (?,?,?,10,'买家10','13800000000',?,?,'snapshot.png',2,20,10,?,?,'SIMULATED_BALANCE','脱敏测试地址',NOW(),?)",
+                id, "history-" + id, tableName, goodId, "snapshot-" + goodId, status, "seller-list-" + id, delFlag);
     }
 
     private String paymentMethod(Long orderId) {
