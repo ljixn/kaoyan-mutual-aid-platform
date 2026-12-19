@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.common.ResponseResult;
 import com.qing.entity.ExperienceEntity;
@@ -60,7 +59,6 @@ public class ExperienceController {
      * 最热文章
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/list")
     public R publicList(@RequestParam Map<String, Object> params, ExperienceEntity experienceEntity){
         params = RequestQuery.sanitize(params, "title", "categoryName", "createdTime");
@@ -85,7 +83,6 @@ public class ExperienceController {
      * 最新文章
      * @return
      */
-    @IgnoreAuth
     @GetMapping("/latestArticleList")
     public ResponseResult latestArticleList(){
         ResponseResult result =  experienceService.latestArticleList();
@@ -97,7 +94,6 @@ public class ExperienceController {
      * @param id
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") String id, HttpServletRequest request){
         ExperienceEntity experience = experienceService.selectById(id);

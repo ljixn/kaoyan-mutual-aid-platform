@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.DiscussExperienceEntity;
 import com.qing.service.DiscussCommodityService;
@@ -37,7 +36,6 @@ public class DiscussExperienceController {
     /**
      * 前端列表
      */
-    @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params, DiscussExperienceEntity discussExperienceEntity, HttpServletRequest request){
         EntityWrapper<DiscussExperienceEntity> ew = new EntityWrapper<DiscussExperienceEntity>();

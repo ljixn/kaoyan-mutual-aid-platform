@@ -1,6 +1,5 @@
 package com.qing.controller;
 
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.service.CommonService;
 import org.apache.commons.lang3.StringUtils;
@@ -32,7 +31,6 @@ public class CommonController {
     /**
      * 获取table表中的column列表(联动接口)
      */
-    @IgnoreAuth
     @RequestMapping("/option/{tableName}/{columnName}")
     public R getOption(@PathVariable("tableName") String tableName,
                        @PathVariable("columnName") String columnName,

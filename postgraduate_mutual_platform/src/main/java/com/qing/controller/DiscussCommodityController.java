@@ -3,7 +3,6 @@ package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
 import com.baomidou.mybatisplus.mapper.Wrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.DiscussCommodityEntity;
 import com.qing.entity.DiscussMaterialEntity;
@@ -40,7 +39,6 @@ public class DiscussCommodityController {
     /**
      * 前端列表
      */
-    @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params, DiscussCommodityEntity discussCommodityEntity, HttpServletRequest request){
         EntityWrapper<DiscussCommodityEntity> ew = new EntityWrapper<DiscussCommodityEntity>();

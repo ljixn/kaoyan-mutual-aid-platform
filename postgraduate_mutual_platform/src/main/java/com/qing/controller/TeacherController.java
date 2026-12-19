@@ -2,7 +2,6 @@ package com.qing.controller;
 
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.TeacherEntity;
 import com.qing.service.TeacherService;
@@ -54,7 +53,6 @@ public class TeacherController {
      * @param request
      * @return
      */
-    @IgnoreAuth
     @PostMapping(value = "/login")
     public R login(@Valid @RequestBody LoginRequest request) {
         String account = request.getAccount();
@@ -67,7 +65,6 @@ public class TeacherController {
         return R.ok().put("token", token);
     }
 
-    @IgnoreAuth
     @RequestMapping(value = "/autoLogin")
     public R autoLogin(String account, HttpServletRequest request) {
         throw new ApiException(403, "自动登录已关闭，请使用账号密码登录");
@@ -92,7 +89,6 @@ public class TeacherController {
     /**
      * 注册
      */
-    @IgnoreAuth
     @RequestMapping("/register")
     public R register(@Valid @RequestBody AccountDto.TeacherRegister request){
         if(teacherService.selectOne(new EntityWrapper<TeacherEntity>().eq("account", request.getAccount())) != null) {

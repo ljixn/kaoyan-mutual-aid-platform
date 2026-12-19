@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.CommodityEntity;
 import com.qing.dto.ContentRequest;
@@ -44,7 +43,6 @@ public class CommodityController {
     /**
      * 前端列表
      */
-    @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params, CommodityEntity commodityEntity){
         params = RequestQuery.sanitize(params, "name", "categoryName", "status", "createdTime");
@@ -66,7 +64,6 @@ public class CommodityController {
     /**
      * 前端详情
      */
-    @IgnoreAuth
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") String id, HttpServletRequest request){
         CommodityEntity commodityEntity = commodityService.selectById(id);

@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.AdminEntity;
 import com.qing.service.AdminService;
@@ -15,12 +14,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.security.SecureRandom;
 import java.util.Date;
 
 
 @RestController
 @RequestMapping("/admin")
 public class AdminController {
+
+    private static final char[] TEMPORARY_PASSWORD_ALPHABET =
+            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789".toCharArray();
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @Autowired
     private AdminService adminService;
@@ -38,7 +43,6 @@ public class AdminController {
      * @param request
      * @return
      */
-    @IgnoreAuth
     @PostMapping(value = "/login")
     public R login(@Valid @RequestBody LoginRequest request) {
         String account = request.getAccount();
@@ -88,18 +92,30 @@ public class AdminController {
     /**
      * 密码重置
      * @param account
-     * @param request
+     * @param response
      * @return
      */
-    @RequestMapping(value = "/resetPass")
-    public R resetPass(String account, HttpServletRequest request){
+    @PostMapping(value = "/resetPass")
+    public R resetPass(@RequestParam String account, HttpServletResponse response){
         AdminEntity admin = adminService.selectOne(new EntityWrapper<AdminEntity>().eq("account", account));
         if(admin==null) {
             return R.error("账号不存在");
         }
-        admin.setPassword(passwordService.encode("123456"));
-        adminService.update(admin,null);
-        return R.ok("密码已重置，请要求用户首次登录后修改密码");
+        String temporaryPassword = generateTemporaryPassword();
+        admin.setPassword(passwordService.encode(temporaryPassword));
+        if (!adminService.update(admin, null)) {
+            return R.error("密码重置失败");
+        }
+        response.setHeader("Cache-Control", "no-store");
+        return R.ok("临时密码仅在本次响应中展示").put("temporaryPassword", temporaryPassword);
+    }
+
+    private String generateTemporaryPassword() {
+        StringBuilder password = new StringBuilder(20);
+        for (int index = 0; index < 20; index++) {
+            password.append(TEMPORARY_PASSWORD_ALPHABET[SECURE_RANDOM.nextInt(TEMPORARY_PASSWORD_ALPHABET.length)]);
+        }
+        return password.toString();
     }
 
     /**

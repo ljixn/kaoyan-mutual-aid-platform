@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.ConfigEntity;
 import com.qing.service.ConfigService;
@@ -30,7 +29,6 @@ public class ConfigController {
     private ConfigService configService;
 
 
-    @IgnoreAuth
     @GetMapping("/list")
     public R list(@RequestParam Map<String,Object> params){
         PageUtils page = configService.queryPage(params);

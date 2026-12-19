@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.common.ResponseResult;
 import com.qing.entity.InformationEntity;
@@ -45,7 +44,6 @@ public class InformationController {
      * @param informationEntity
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params, InformationEntity informationEntity){
         params = RequestQuery.sanitize(params, "title", "categoryName", "status");
@@ -59,7 +57,6 @@ public class InformationController {
      * 最新资讯
      * @return
      */
-    @IgnoreAuth
     @GetMapping("/latestArticleList")
     public ResponseResult latestArticleList(){
         ResponseResult result =  informationService.latestArticleList();
@@ -70,7 +67,6 @@ public class InformationController {
      * 热门文章
      * @return
      */
-    @IgnoreAuth
     @GetMapping("/hotArticleList")
     public ResponseResult hotArticleList(){
         ResponseResult result =  informationService.hotArticleList();
@@ -82,7 +78,6 @@ public class InformationController {
      * @param id
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") String id){
         InformationEntity Information = informationService.selectById(id);

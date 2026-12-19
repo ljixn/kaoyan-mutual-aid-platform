@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.MaterialEntity;
 import com.qing.entity.UserBehaviorEntity;
@@ -77,7 +76,6 @@ public class MaterialController {
     /**
      * 前端详情
      */
-    @IgnoreAuth
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") String id, HttpServletRequest request){
         MaterialEntity materialEntity = materialService.selectById(id);

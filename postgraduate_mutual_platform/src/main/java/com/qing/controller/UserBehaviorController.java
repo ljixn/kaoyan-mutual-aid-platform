@@ -3,12 +3,10 @@ package com.qing.controller;
 import com.qing.common.R;
 import com.qing.entity.UserBehaviorEntity;
 import com.qing.service.UserBehaviorService;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.qing.dto.ResourceRequest;
 import com.qing.security.CurrentUser;
-import com.qing.security.HtmlSanitizer;
 import javax.validation.Valid;
 
 import javax.servlet.http.HttpServletRequest;
@@ -22,9 +20,6 @@ public class UserBehaviorController {
 
     @Autowired
     private UserBehaviorService userBehaviorService;
-
-    @Autowired
-    private HtmlSanitizer htmlSanitizer;
 
     @RequestMapping("/save")
     public R save(@Valid @RequestBody ResourceRequest.Behavior requestBody, HttpServletRequest request) {

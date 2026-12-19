@@ -1,7 +1,6 @@
 package com.qing.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.ForumEntity;
 import com.qing.entity.StudentEntity;
@@ -58,7 +57,6 @@ public class ForumController {
      * @param
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/flist")
     public R flist(@RequestParam Map<String, Object> params,ForumEntity forum){
         params = RequestQuery.sanitize(params, "title", "parentId", "createdBy", "createdTime", "add_time");
@@ -73,7 +71,6 @@ public class ForumController {
      * @param forum
      * @return
      */
-    @IgnoreAuth
     @RequestMapping("/searchList")
     public R searchList(@RequestParam Map<String, Object> params,ForumEntity forum){
         params = RequestQuery.sanitize(params, "title", "parentId", "createdBy", "createdTime", "add_time");
@@ -86,7 +83,6 @@ public class ForumController {
     /**
      * 论坛详情
      */
-    @IgnoreAuth
     @RequestMapping("/list/{id}")
     public R list(@PathVariable("id") String id){
         ForumEntity forum = forumService.selectById(id);
@@ -116,7 +112,6 @@ public class ForumController {
      * @param forum
      * @return
      */
-    @IgnoreAuth
     private ForumEntity getChilds(ForumEntity forum) {
         List<ForumEntity> childs = new ArrayList<ForumEntity>();
         childs = forumService.selectList(new EntityWrapper<ForumEntity>().eq("parent_id", forum.getId()));

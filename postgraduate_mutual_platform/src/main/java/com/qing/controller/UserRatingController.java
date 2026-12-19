@@ -1,6 +1,5 @@
 package com.qing.controller;
 
-import com.qing.common.IgnoreAuth;
 import com.qing.common.R;
 import com.qing.entity.UserRatingEntity;
 import com.qing.service.UserRatingService;
@@ -58,7 +57,6 @@ public class UserRatingController {
         return R.ok().put("data", userRatingService.getUserResourceRating(userId, resourceId, resourceType));
     }
 
-    @IgnoreAuth
     @RequestMapping("/summary")
     public R summary(@RequestParam Long resourceId, @RequestParam String resourceType) {
         if (resourceId == null || StringUtils.isBlank(resourceType)) {
