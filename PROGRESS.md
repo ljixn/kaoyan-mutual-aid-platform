@@ -123,7 +123,13 @@
 - **修复后台列表普遍 400 的问题**：前端 20 个列表页（含通用 CRUD `crudParams`）默认请求携带 `sort: 'id'`，而多个后端分页/列表接口的 `RequestQuery.sanitize` 白名单漏了 `id`，导致 `material/list`、`orders/page`、`commodity/page` 等返回 400“排序字段不受支持”、页面显示“暂无数据”。现 `RequestQuery.sanitize` 统一放行主键 `id` 排序（其余列仍按白名单校验）。
 - 新增三层防回归测试：`RequestQueryTest` 单测、MockMvc 多接口带 `sort=id` 集成测试、Playwright 管理员进入资料/订单/商品列表页无 4xx/5xx 且展示数据的用例（Playwright 总数增至 6 条）。
 - 封面图本地化与路径修复：`PictureResolver` 默认封面改为项目自带的本地教材封面图（不再依赖外部图床 URL），`img/` 相对路径转为可跨层级访问的 `/postgraduate/front/img/...`；前端启用原本未被引用的 `commodity-picture.js` 修复订单确认页、订单列表、购物车与资料列表的相对路径封面裂图；管理端右上角头像增加本地默认图；后台 `/page` 接口统一规范化封面路径。
-- 本轮最新验证：后端 50 个单元测试 + 19 个真实 MySQL 集成测试（本机隔离库，0 跳过）全部通过；6 条 Playwright 用例连本机真实后端全部通过；前端 lint/单测/构建通过。
+- 本轮最新验证：后端 54 个单元测试 + 19 个真实 MySQL 集成测试（本机隔离库，0 跳过）全部通过；6 条 Playwright 用例连本机真实后端全部通过；前端 lint/单测/构建通过。
+
+### J. 推荐封面多样化与推荐分归一化展示
+
+- 新增 `front/img/covers/` 下 12 张本地学科 SVG 矢量书封（数学、英语、政治、计算机、教育、文学、心理、管理等），替换原先外部图床或单一 PNG 兜底导致的“千篇一律”问题；无匹配学科时按标题哈希在 3 种通用封面间稳定分配。
+- 推荐接口 `getMaterialRecommendations` 新增 `matchPercent`（按当前批次最高原始分归一化为 0–100% 整数，`score` 原始值保留不变），前端“为你推荐”卡片去掉星星图标和原始 `2.10` 分数展示，改为“协同匹配度：xx%”或“热门推荐”标签，并加小字注明“相对排序参考，非书籍评分”。
+- 重新截取并替换 `docs/screenshots` 下全部 6 张展示图，后端新增 `PictureResolverTest` 和 `RecommendationServiceImplTest`（总计 54 个单测）。
 
 ## 当前限制与后续事项
 

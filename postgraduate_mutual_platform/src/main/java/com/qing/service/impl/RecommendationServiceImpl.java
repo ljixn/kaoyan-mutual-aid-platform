@@ -143,6 +143,9 @@ public class RecommendationServiceImpl extends ServiceImpl<RecommendationDao, Re
         }
         Map<Long, MaterialEntity> materials = recommendationDao.findMaterialsByIds(ids).stream()
                 .collect(Collectors.toMap(MaterialEntity::getId, material -> material));
+        double maxScore = recommendations.stream()
+                .map(RecommendationEntity::getScore).filter(score -> score != null && score > 0)
+                .mapToDouble(Double::doubleValue).max().orElse(0D);
         List<Map<String, Object>> result = new ArrayList<>();
         for (RecommendationEntity recommendation : recommendations) {
             MaterialEntity material = materials.get(recommendation.getResourceId());
@@ -154,6 +157,9 @@ public class RecommendationServiceImpl extends ServiceImpl<RecommendationDao, Re
             item.put("resourceId", material.getId());
             item.put("resourceType", recommendation.getResourceType());
             item.put("score", recommendation.getScore());
+            double rawScore = recommendation.getScore() == null ? 0D : Math.max(0D, recommendation.getScore());
+            int matchPercent = maxScore > 0D ? (int) Math.round(rawScore / maxScore * 100D) : 0;
+            item.put("matchPercent", Math.max(0, Math.min(100, matchPercent)));
             item.put("recommendType", recommendation.getRecommendType());
             item.put("title", material.getTitle());
             item.put("categoryName", material.getCategoryName());

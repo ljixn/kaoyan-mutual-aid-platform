@@ -13,7 +13,7 @@
 | 用户端首页 | 资料共享与个性化推荐 |
 | --- | --- |
 | ![用户端首页](docs/screenshots/user-home.jpg) | ![资料列表与为你推荐](docs/screenshots/material-recommend.jpg) |
-| 用户端首页（登录态导航与平台介绍） | 资料共享页「为你推荐」列表（展示推荐分数） |
+| 用户端首页（登录态导航与平台介绍） | 资料共享页「为你推荐」列表（学科主题封面与归一化匹配度） |
 
 | 确认订单与模拟支付 | 支付成功后的我的订单 |
 | --- | --- |
@@ -124,7 +124,7 @@ GitHub Actions 在 push / pull request 时执行后端测试、前端 lint、单
 
 Playwright 包含 6 条连真实后端的浏览器测试：管理端匿名路由拦截、管理端登录/登出与旧 Token 失效、管理端列表默认 `sort=id` 请求无 400 且正常渲染数据、用户端真实购买与同幂等键不重复扣款、用户端退出撤销服务端 Token、跨考生订单越权拒绝及购物车单选结算。运行时需要已启动的 Compose 演示后端（用户端默认访问 `http://localhost:8080/postgraduate`，可用 `FRONT_E2E_BASE_URL` 覆盖）。推荐评估规模测试使用固定生成的 120 名用户、240 个资源和 2,400 条交互，执行按时间切分的协同过滤与热门基线对比，并输出目录覆盖率和本机单用户推荐计算耗时。合成数据用于验证流程与可重复性，不代表线上用户效果；耗时也只适合在同一环境对比。
 
-当前后端 50 个单元测试通过；19 个真实 MySQL 集成测试由 CI 的 Testcontainers（或本地 `TEST_DB_URL` 隔离库）执行；管理端 lint、CRUD 单元测试、生产构建和 6 条真实后端 Playwright 用例均已纳入自动化验证。
+当前后端 54 个单元测试通过；19 个真实 MySQL 集成测试由 CI 的 Testcontainers（或本地 `TEST_DB_URL` 隔离库）执行；管理端 lint、CRUD 单元测试、生产构建和 6 条真实后端 Playwright 用例均已纳入自动化验证。
 
 历史核验记录：提交 `30038ba` 的 [GitHub Actions 运行](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/runs/46572760153) 曾通过当时三项检查；最新提交的真实验证结果以 README 顶部 CI 徽章及 [GitHub Actions 列表](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/workflows/ci.yml) 为准。
 

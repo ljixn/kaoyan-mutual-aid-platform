@@ -8,36 +8,22 @@ import java.util.List;
 public final class PictureResolver {
     private PictureResolver() {}
 
-    private static final String MATH_IMAGE =
-            "/postgraduate/front/img/commodity/books/kaoyan-math-review.png";
-    private static final String BOOKS_IMAGE =
-            "/postgraduate/front/img/commodity/books/generic-book-cover.png";
-    private static final String TEXTBOOK_IMAGE =
-            "/postgraduate/front/img/commodity/books/li-yongle-linear-algebra.png";
-    private static final String POLITICS_IMAGE =
-            "/postgraduate/front/img/commodity/books/politics-memorization-handbook.png";
+    private static final String COVER_BASE = "/postgraduate/front/img/covers/";
+    private static final String MATH_COVER = COVER_BASE + "math.svg";
+    private static final String ENGLISH_COVER = COVER_BASE + "english.svg";
+    private static final String POLITICS_COVER = COVER_BASE + "politics.svg";
+    private static final String CS_COVER = COVER_BASE + "cs.svg";
+    private static final String EDUCATION_COVER = COVER_BASE + "education.svg";
+    private static final String LITERATURE_COVER = COVER_BASE + "literature.svg";
+    private static final String PSYCHOLOGY_COVER = COVER_BASE + "psychology.svg";
+    private static final String MANAGEMENT_COVER = COVER_BASE + "management.svg";
+    private static final String[] GENERAL_COVERS = {
+            COVER_BASE + "general-a.svg", COVER_BASE + "general-b.svg", COVER_BASE + "general-c.svg"
+    };
 
     private static final String[] FORCE_REPLACE_HOSTS = {
-            "picsum.photos",
-            "doubanio.com",
-            "tup.tsinghua.edu.cn"
-    };
-
-    private static final String[] MATH_KEYWORDS = {
-            "\\u6570\\u5b66", "\\u9ad8\\u6570", "\\u7ebf\\u4ee3", "\\u7ebf\\u6027\\u4ee3\\u6570",
-            "\\u6982\\u7387", "\\u771f\\u9898", "\\u516c\\u5f0f"
-    };
-    private static final String[] ENGLISH_KEYWORDS = {
-            "\\u82f1\\u8bed", "\\u4f5c\\u6587", "\\u8bcd\\u6c47", "\\u9605\\u8bfb"
-    };
-    private static final String[] POLITICS_KEYWORDS = {
-            "\\u653f\\u6cbb", "\\u65f6\\u653f", "\\u80cc\\u8bf5", "\\u51b2\\u523a"
-    };
-    private static final String[] PROFESSIONAL_KEYWORDS = {
-            "\\u4e13\\u4e1a", "\\u8ba1\\u7b97\\u673a", "\\u7ecf\\u6d4e", "\\u7ecf\\u6d4e\\u5b66"
-    };
-    private static final String[] REVIEW_KEYWORDS = {
-            "\\u590d\\u8bd5", "\\u590d\\u4e60", "\\u7ecf\\u9a8c", "\\u7b56\\u7565"
+            "picsum.photos", "doubanio.com", "tup.tsinghua.edu.cn",
+            "upload.wikimedia.org", "c.pxhere.com"
     };
 
     public static String resolveCommodityPicture(String name, String picture) {
@@ -56,6 +42,9 @@ public final class PictureResolver {
         String normalized = normalizePicture(picture);
         if (StringUtils.isBlank(normalized)) {
             return expected;
+        }
+        if (normalized.startsWith(COVER_BASE) || normalized.startsWith("/postgraduate/front/img/")) {
+            return normalized;
         }
         if (normalized.startsWith("img/")) {
             return "/postgraduate/front/" + normalized;
@@ -82,10 +71,9 @@ public final class PictureResolver {
     }
 
     private static boolean isCuratedImage(String picture) {
-        return picture.equals(MATH_IMAGE)
-                || picture.equals(BOOKS_IMAGE)
-                || picture.equals(TEXTBOOK_IMAGE)
-                || picture.equals(POLITICS_IMAGE);
+        return picture.contains("/img/covers/")
+                || picture.endsWith("generic-book-cover.png")
+                || picture.endsWith("li-yongle-linear-algebra.png");
     }
 
     private static String normalizePicture(String picture) {
@@ -107,25 +95,34 @@ public final class PictureResolver {
     }
 
     private static String chooseByKeywords(String text) {
-        if (containsAny(text, MATH_KEYWORDS)) {
-            return MATH_IMAGE;
+        if (containsAny(text, "数学", "高数", "线代", "线性代数", "概率", "微积分", "公式")) {
+            return MATH_COVER;
         }
-        if (containsAny(text, ENGLISH_KEYWORDS)) {
-            return BOOKS_IMAGE;
+        if (containsAny(text, "英语", "英文", "作文", "词汇", "阅读")) {
+            return ENGLISH_COVER;
         }
-        if (containsAny(text, POLITICS_KEYWORDS)) {
-            return POLITICS_IMAGE;
+        if (containsAny(text, "政治", "时政", "毛中特", "思修")) {
+            return POLITICS_COVER;
         }
-        if (containsAny(text, PROFESSIONAL_KEYWORDS)) {
-            return TEXTBOOK_IMAGE;
+        if (containsAny(text, "计算机", "数据结构", "操作系统", "网络", "组成原理", "编程", "软件")) {
+            return CS_COVER;
         }
-        if (containsAny(text, REVIEW_KEYWORDS)) {
-            return BOOKS_IMAGE;
+        if (containsAny(text, "教育", "教学")) {
+            return EDUCATION_COVER;
         }
-        return BOOKS_IMAGE;
+        if (containsAny(text, "文学", "汉语", "语文")) {
+            return LITERATURE_COVER;
+        }
+        if (containsAny(text, "心理")) {
+            return PSYCHOLOGY_COVER;
+        }
+        if (containsAny(text, "管理")) {
+            return MANAGEMENT_COVER;
+        }
+        return GENERAL_COVERS[Math.floorMod(text.hashCode(), GENERAL_COVERS.length)];
     }
 
-    private static boolean containsAny(String text, String[] keywords) {
+    private static boolean containsAny(String text, String... keywords) {
         if (StringUtils.isBlank(text)) {
             return false;
         }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520" viewBox="0 0 400 520">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="520" rx="12" fill="url(#g)"/>
+  <rect x="0" y="0" width="26" height="520" fill="#000" opacity="0.22"/>
+  <rect x="26" y="0" width="3" height="520" fill="#fff" opacity="0.18"/>
+  <circle cx="330" cy="120" r="115" fill="#fff" opacity="0.07"/>
+  <circle cx="60" cy="440" r="95" fill="#fff" opacity="0.05"/>
+  <text x="210" y="175" text-anchor="middle" font-family="Georgia, serif" font-size="44" fill="#ffffff" opacity="0.16">✎</text>
+  <line x1="62" y1="220" x2="340" y2="220" stroke="#ffffff" stroke-opacity="0.4" stroke-width="2"/>
+  <text x="200" y="292" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-weight="bold" font-size="48" fill="#ffffff">考研笔记</text>
+  <text x="200" y="338" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="3" font-size="19" fill="#ffffff" opacity="0.82">STUDY NOTES</text>
+  <rect x="145" y="374" width="110" height="32" rx="16" fill="#ffffff" opacity="0.18"/>
+  <text x="200" y="396" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="16" fill="#ffffff">考研复习专用</text>
+  <text x="200" y="478" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="15" fill="#ffffff" opacity="0.65">考研互助平台 · 精选资料</text>
+</svg>

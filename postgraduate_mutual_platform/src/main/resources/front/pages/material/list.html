@@ -87,7 +87,7 @@
 
 				<div v-if="recommendList.length > 0">
 					<div class="line-container">
-						<p class="line"> 为你推荐 </p>
+						<p class="line"> 为你推荐 <span style="font-size:12px;color:#888;font-weight:normal;margin-left:10px;">（匹配度为本次推荐的相对排序参考，非书籍评分）</span> </p>
 					</div>
 					<div class="data-list layui-col-md8 layui-col-md-offset2">
 						<div @click="jump('../material/detail.html?id='+item.resourceId)" v-for="(item,index) in recommendList" v-bind:key="'recommend'+index"
@@ -95,7 +95,8 @@
 							<img :src="resolvePic(item)" class="cover">
 							<h3 class="title">类型:{{item.categoryName}}   名称:{{item.title}}</h3>
 							<div class="data">
-								<span class="item price"><i class="el-icon-star-on"></i> 推荐分数：{{Number(item.score).toFixed(2)}}</span>
+								<span v-if="item.recommendType === 'popular'" class="item price"><i class="el-icon-s-flag"></i> 热门推荐</span>
+								<span v-else class="item price"><i class="el-icon-connection"></i> 协同匹配度：{{item.matchPercent}}%</span>
 							</div>
 						</div>
 					</div>

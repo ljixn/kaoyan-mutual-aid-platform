@@ -1,19 +1,24 @@
 (function(window) {
     var frontBase = (window.FRONT_BASE || '/postgraduate/front/').replace(/\/?$/, '/');
-    var basePath = frontBase + 'img/commodity/books/';
+    var basePath = frontBase + 'img/covers/';
     var fallbackRules = [{
-        file: 'li-yongle-linear-algebra.png',
-        keywords: ['李永乐', '线代', '线性代数']
+        file: 'math.svg', keywords: ['数学', '高数', '线代', '线性代数', '概率', '微积分']
     }, {
-        file: 'kaoyan-math-review.png',
-        keywords: ['数学', '高数', '概率论']
+        file: 'english.svg', keywords: ['英语', '英文', '作文', '词汇', '阅读']
     }, {
-        file: 'kaoyan-english-exam-analysis.png',
-        keywords: ['英语', '真题', '阅读']
+        file: 'politics.svg', keywords: ['政治', '时政', '毛中特', '思修']
     }, {
-        file: 'politics-memorization-handbook.png',
-        keywords: ['政治', '背诵', '冲刺']
+        file: 'cs.svg', keywords: ['计算机', '数据结构', '操作系统', '网络', '组成原理', '编程', '软件']
+    }, {
+        file: 'education.svg', keywords: ['教育', '教学']
+    }, {
+        file: 'literature.svg', keywords: ['文学', '汉语', '语文']
+    }, {
+        file: 'psychology.svg', keywords: ['心理']
+    }, {
+        file: 'management.svg', keywords: ['管理']
     }];
+    var generalCovers = ['general-a.svg', 'general-b.svg', 'general-c.svg'];
 
     function stringify(value) {
         return value ? value.toString() : '';
@@ -38,31 +43,26 @@
             }
             return picture;
         }
-        var haystack;
-        var match;
-        var i;
-        var j;
-
-        if (picture) {
-            return picture;
-        }
-
         haystack = [
-            stringify(item && item.name),
+            stringify(item && (item.title || item.name || item.goodName)),
             stringify(item && item.categoryName),
             stringify(item && item.introduction)
         ].join(' ');
 
-        for (i = 0; i < fallbackRules.length; i++) {
-            match = fallbackRules[i];
-            for (j = 0; j < match.keywords.length; j++) {
+        for (var i = 0; i < fallbackRules.length; i++) {
+            var match = fallbackRules[i];
+            for (var j = 0; j < match.keywords.length; j++) {
                 if (haystack.indexOf(match.keywords[j]) !== -1) {
                     return basePath + match.file;
                 }
             }
         }
 
-        return basePath + 'generic-book-cover.png';
+        var hash = 0;
+        for (var k = 0; k < haystack.length; k++) {
+            hash = (hash * 31 + haystack.charCodeAt(k)) | 0;
+        }
+        return basePath + generalCovers[Math.abs(hash) % generalCovers.length];
     }
 
     function withResolvedCommodityPicture(item) {
