@@ -18,7 +18,7 @@
         <svg class="icon" aria-hidden="true" style="width: 25px;height: 25px;">
           <use xlink:href="#icon-wangguan" ></use>
         </svg>{{this.$storage.get('role')}}</div>
-      <img class="user-info" style="width: 55px;height: 55px;border-radius: 50%;" :src="this.user.avatar">
+      <img class="user-info" style="width: 55px;height: 55px;border-radius: 50%;" :src="this.user.avatar || '/postgraduate/front/img/avator.png'">
       <div :style="{color:heads.headUserInfoFontColor,fontSize:heads.headUserInfoFontSize}">{{this.$storage.get('userName')}}</div>
 
 

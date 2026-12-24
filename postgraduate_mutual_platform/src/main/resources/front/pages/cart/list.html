@@ -40,7 +40,7 @@
 						<tr v-for="(item,index) in dataList" v-bind:key="index">
 							<td><input type="radio" name="cartItem" :value="index" :checked="index === selectedIndex" @change="selectedIndex = index"></td>
 							<td style="display: flex;text-align: left;">
-								<img :src="item.picture" style="width: 100px;height: 100px;object-fit: cover;">
+								<img :src="resolvePic(item)" style="width: 100px;height: 100px;object-fit: cover;">
 								<div style="margin-left: 10px;margin-top: 10px;">
 									{{item.goodName}}
 								</div>
@@ -85,6 +85,7 @@
 		<script src="../../modules/config.js"></script>
 		<!-- 工具方法 -->
 		<script src="../../js/utils.js"></script>
+		<script src="../../js/commodity-picture.js"></script>
 
 		<script>
 			var vue = new Vue({
@@ -102,6 +103,9 @@
 				methods: {
 					jump(url) {
 						jump(url)
+					},
+					resolvePic(item) {
+						return window.resolveFrontPicture(item.picture, item.goodName, item.tableName);
 					},
 					// 添加数量
 					addCartNum(index) {

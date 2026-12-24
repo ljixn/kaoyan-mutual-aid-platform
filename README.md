@@ -6,6 +6,25 @@
 
 本阶段的重点不是换框架，而是让别人能**启动、操作、测试和核对**这个项目。管理端继续使用 Vue 2，用户端继续使用原生 HTML + Vue 2，后端保持 JDK 8 / Spring Boot 2.2.2。
 
+## 界面展示
+
+以下均为真实运行项目后截取的界面（后端连接 MySQL 并加载演示种子数据；支付为系统内模拟余额支付）：
+
+| 用户端首页 | 资料共享与个性化推荐 |
+| --- | --- |
+| ![用户端首页](docs/screenshots/user-home.jpg) | ![资料列表与为你推荐](docs/screenshots/material-recommend.jpg) |
+| 用户端首页（登录态导航与平台介绍） | 资料共享页「为你推荐」列表（展示推荐分数） |
+
+| 确认订单与模拟支付 | 支付成功后的我的订单 |
+| --- | --- |
+| ![确认订单页](docs/screenshots/order-confirm.png) | ![我的订单列表](docs/screenshots/orders-paid.png) |
+
+| 管理端离线评估与推荐指标 | 管理端资料列表与审核状态 |
+| --- | --- |
+| ![推荐离线评估指标](docs/screenshots/admin-recommendation.png) | ![管理端资料列表](docs/screenshots/admin-material-list.png) |
+
+本地复现步骤与演示账号见下方“最快验收”和“演示账号”，或查阅 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+
 ## 最快验收
 
 ### 方式一：Docker 一键启动（推荐）
@@ -103,9 +122,9 @@ Testcontainers 会临时启动一个 MySQL 容器（也可用 `TEST_DB_URL`、`T
 
 GitHub Actions 在 push / pull request 时执行后端测试、前端 lint、单元测试和构建，并通过 Compose 启动整套系统做 HTTP 冒烟检查和真实浏览器测试。配置位于 `.github/workflows/ci.yml`，本地 compose 冒烟脚本位于 `scripts/smoke-test.sh`。
 
-Playwright 包含 5 条连真实后端的浏览器测试：管理端匿名路由拦截、管理端登录/登出与旧 Token 失效、用户端真实购买与同幂等键不重复扣款、用户端退出撤销服务端 Token、跨考生订单越权拒绝及购物车单选结算。运行时需要已启动的 Compose 演示后端（用户端默认访问 `http://localhost:8080/postgraduate`，可用 `FRONT_E2E_BASE_URL` 覆盖）。推荐评估规模测试使用固定生成的 120 名用户、240 个资源和 2,400 条交互，执行按时间切分的协同过滤与热门基线对比，并输出目录覆盖率和本机单用户推荐计算耗时。合成数据用于验证流程与可重复性，不代表线上用户效果；耗时也只适合在同一环境对比。
+Playwright 包含 6 条连真实后端的浏览器测试：管理端匿名路由拦截、管理端登录/登出与旧 Token 失效、管理端列表默认 `sort=id` 请求无 400 且正常渲染数据、用户端真实购买与同幂等键不重复扣款、用户端退出撤销服务端 Token、跨考生订单越权拒绝及购物车单选结算。运行时需要已启动的 Compose 演示后端（用户端默认访问 `http://localhost:8080/postgraduate`，可用 `FRONT_E2E_BASE_URL` 覆盖）。推荐评估规模测试使用固定生成的 120 名用户、240 个资源和 2,400 条交互，执行按时间切分的协同过滤与热门基线对比，并输出目录覆盖率和本机单用户推荐计算耗时。合成数据用于验证流程与可重复性，不代表线上用户效果；耗时也只适合在同一环境对比。
 
-当前后端 49 个单元测试通过；18 个真实 MySQL 集成测试由 CI 的 Testcontainers（或本地 `TEST_DB_URL` 隔离库）执行；管理端 lint、CRUD 单元测试、生产构建和 5 条真实后端 Playwright 用例均已纳入自动化验证。
+当前后端 50 个单元测试通过；19 个真实 MySQL 集成测试由 CI 的 Testcontainers（或本地 `TEST_DB_URL` 隔离库）执行；管理端 lint、CRUD 单元测试、生产构建和 6 条真实后端 Playwright 用例均已纳入自动化验证。
 
 历史核验记录：提交 `30038ba` 的 [GitHub Actions 运行](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/runs/46572760153) 曾通过当时三项检查；最新提交的真实验证结果以 README 顶部 CI 徽章及 [GitHub Actions 列表](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/workflows/ci.yml) 为准。
 

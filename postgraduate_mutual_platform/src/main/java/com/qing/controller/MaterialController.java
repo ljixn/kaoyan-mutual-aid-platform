@@ -129,6 +129,7 @@ public class MaterialController {
         }
         EntityWrapper<MaterialEntity> ew = new EntityWrapper<MaterialEntity>();
         PageUtils page = materialService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, material), params), params));
+        sanitizePage(page);
         return R.ok().put("data", page);
     }
 

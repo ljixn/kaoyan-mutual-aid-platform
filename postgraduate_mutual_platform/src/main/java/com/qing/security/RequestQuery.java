@@ -31,7 +31,7 @@ public final class RequestQuery {
                 sort = "createdTime";
                 result.put("sort", sort);
             }
-            if (!allowed.contains(sort) || !sort.matches("[a-z][a-zA-Z0-9_]{0,63}")) {
+            if (!"id".equals(sort) && (!allowed.contains(sort) || !sort.matches("[a-z][a-zA-Z0-9_]{0,63}"))) {
                 throw new ApiException(400, "排序字段不受支持");
             }
             if (!sort.contains("_")) {

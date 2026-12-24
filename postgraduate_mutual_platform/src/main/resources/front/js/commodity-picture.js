@@ -1,5 +1,6 @@
 (function(window) {
-    var basePath = '/postgraduate/front/img/commodity/books/';
+    var frontBase = (window.FRONT_BASE || '/postgraduate/front/').replace(/\/?$/, '/');
+    var basePath = frontBase + 'img/commodity/books/';
     var fallbackRules = [{
         file: 'li-yongle-linear-algebra.png',
         keywords: ['李永乐', '线代', '线性代数']
@@ -28,6 +29,15 @@
 
     function resolveCommodityPicture(item) {
         var picture = firstPicture(item && item.picture);
+        if (picture) {
+            if (/^(https?:|data:|\/)/i.test(picture)) {
+                return picture;
+            }
+            if (picture.indexOf('img/') === 0) {
+                return frontBase + picture;
+            }
+            return picture;
+        }
         var haystack;
         var match;
         var i;
@@ -69,6 +79,14 @@
         });
     }
 
+    window.resolveFrontPicture = function(picture, name, categoryName) {
+        return resolveCommodityPicture({
+            picture: picture,
+            name: name,
+            title: name,
+            categoryName: categoryName
+        });
+    };
     window.resolveCommodityPicture = resolveCommodityPicture;
     window.withResolvedCommodityPicture = withResolvedCommodityPicture;
     window.withResolvedCommodityPictures = withResolvedCommodityPictures;

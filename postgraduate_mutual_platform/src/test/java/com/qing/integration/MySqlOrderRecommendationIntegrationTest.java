@@ -220,6 +220,21 @@ class MySqlOrderRecommendationIT {
     }
 
     @Test
+    void adminListPagesDefaultSortByIdDoNotReturn400() throws Exception {
+        jdbc.update("INSERT INTO admin (id,user_name,account,password,email,phone,created_time,status,del_flag) "
+                + "VALUES (777,'管理员','admin777','unused','admin777@example.invalid','13800000777',NOW(),'1','1')");
+        jdbc.update("INSERT INTO token (user_id,account,table_name,role,token,expired_time,created_time) "
+                + "VALUES (777,'admin777','admin','admin','admin-list-sort-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())");
+
+        for (String url : new String[]{"/material/page", "/material/list", "/commodity/page", "/commodity/list", "/orders/page"}) {
+            mockMvc.perform(get(url).header("Token", "admin-list-sort-token")
+                            .param("page", "1").param("limit", "10").param("sort", "id").param("order", "desc"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(0));
+        }
+    }
+
+    @Test
     void concurrentPurchasesNeverOversellOrOverdraw() throws Exception {
         List<Callable<OrdersEntity>> calls = new ArrayList<>();
         for (long userId = 10; userId < 20; userId++) {

@@ -117,6 +117,14 @@
 - Playwright：5 个用例在本机 Chrome 连接本机隔离演示库上的真实 Spring Boot 后端全部通过（无模拟 API）。
 - git diff --check 通过。前端构建仍报告 Sass 弃用和打包体积偏大的既有警告，本轮没有扩展处理。
 
+### I. README 真实界面截图与后台列表排序修复
+
+- 使用本地独立演示库启动真实后端并截取 6 张界面图存入 `docs/screenshots/`，在 README 顶部新增“界面展示”板块（含首页、推荐资料列表、确认订单、已支付订单、离线评估指标、后台资料列表）。
+- **修复后台列表普遍 400 的问题**：前端 20 个列表页（含通用 CRUD `crudParams`）默认请求携带 `sort: 'id'`，而多个后端分页/列表接口的 `RequestQuery.sanitize` 白名单漏了 `id`，导致 `material/list`、`orders/page`、`commodity/page` 等返回 400“排序字段不受支持”、页面显示“暂无数据”。现 `RequestQuery.sanitize` 统一放行主键 `id` 排序（其余列仍按白名单校验）。
+- 新增三层防回归测试：`RequestQueryTest` 单测、MockMvc 多接口带 `sort=id` 集成测试、Playwright 管理员进入资料/订单/商品列表页无 4xx/5xx 且展示数据的用例（Playwright 总数增至 6 条）。
+- 封面图本地化与路径修复：`PictureResolver` 默认封面改为项目自带的本地教材封面图（不再依赖外部图床 URL），`img/` 相对路径转为可跨层级访问的 `/postgraduate/front/img/...`；前端启用原本未被引用的 `commodity-picture.js` 修复订单确认页、订单列表、购物车与资料列表的相对路径封面裂图；管理端右上角头像增加本地默认图；后台 `/page` 接口统一规范化封面路径。
+- 本轮最新验证：后端 50 个单元测试 + 19 个真实 MySQL 集成测试（本机隔离库，0 跳过）全部通过；6 条 Playwright 用例连本机真实后端全部通过；前端 lint/单测/构建通过。
+
 ## 当前限制与后续事项
 
 - 本机未安装 Docker；真实数据库集成测试改用本机隔离 MySQL 8.3 完成，Docker Testcontainers 与 Docker Compose + Playwright 链路仍需由 GitHub Actions 验证。

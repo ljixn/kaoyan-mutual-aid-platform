@@ -119,6 +119,15 @@ public class CommodityController {
         }
         EntityWrapper<CommodityEntity> ew = new EntityWrapper<CommodityEntity>();
         PageUtils page = commodityService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, commodity), params), params));
+        if (page.getList() != null) {
+            for (Object item : page.getList()) {
+                if (item instanceof CommodityEntity) {
+                    CommodityEntity product = (CommodityEntity) item;
+                    product.setPicture(PictureResolver.resolveCommodityPicture(product.getName(), product.getPicture()));
+                    product.setIntroduction(htmlSanitizer.richText(product.getIntroduction()));
+                }
+            }
+        }
         return R.ok().put("data", page);
     }
 

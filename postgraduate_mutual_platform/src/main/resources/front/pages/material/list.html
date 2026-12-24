@@ -92,7 +92,7 @@
 					<div class="data-list layui-col-md8 layui-col-md-offset2">
 						<div @click="jump('../material/detail.html?id='+item.resourceId)" v-for="(item,index) in recommendList" v-bind:key="'recommend'+index"
 							 class="data-item layui-col-md3">
-							<img :src="item.picture?item.picture.split(',')[0]:'https://picsum.photos/seed/material-default/640/420'" class="cover">
+							<img :src="resolvePic(item)" class="cover">
 							<h3 class="title">类型:{{item.categoryName}}   名称:{{item.title}}</h3>
 							<div class="data">
 								<span class="item price"><i class="el-icon-star-on"></i> 推荐分数：{{Number(item.score).toFixed(2)}}</span>
@@ -106,7 +106,7 @@
 				<div class="data-list layui-col-md8 layui-col-md-offset2">
 					<div @click="jump('../material/detail.html?id='+item.id)" v-for="(item,index) in dataList" v-bind:key="index"
 					 class="data-item layui-col-md3">
-                          <img :src="item.picture?item.picture.split(',')[0]:'https://picsum.photos/seed/material-default/640/420'" class="cover">
+                          <img :src="resolvePic(item)" class="cover">
 						 <h3 class="title">类型:{{item.categoryName}}   名称:{{item.title}}</h3>
 																																																																																										
 						<div v-if="item.price" class="data">
@@ -133,6 +133,7 @@
 		<script src="../../modules/config.js"></script>
 		<!-- 工具方法 -->
 		<script src="../../js/utils.js"></script>
+		<script src="../../js/commodity-picture.js"></script>
 		<!-- 引入组件库 -->
 		<script src="../../js/blog/axios-0.18.0.js"></script>
 		<script src="../../elementui/index.js"></script>
@@ -151,6 +152,9 @@
 					},
 					jump(url) {
 						jump(url)
+					},
+					resolvePic(item) {
+						return window.resolveFrontPicture(item.picture, item.title || item.name, item.categoryName);
 					},
 					getCategory(){
 						axios.get("/postgraduate/option/materialcategory/category_name").then(({ data }) => {

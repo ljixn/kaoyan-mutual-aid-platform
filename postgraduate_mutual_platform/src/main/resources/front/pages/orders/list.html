@@ -63,7 +63,7 @@
 											{{item.orderId}}
 										</td>
 										<td style="display: flex;text-align: left;width: 140px;">
-											<img :src="item.picture" style="width: 100px;height: 100px;object-fit: cover;">
+											<img :src="resolvePic(item)" style="width: 100px;height: 100px;object-fit: cover;">
 											<div style="margin-left: 10px;margin-top: 10px;">
 												{{item.goodName}}
 											</div>
@@ -107,6 +107,7 @@
 		<script src="../../modules/config.js"></script>
 		<!-- 工具方法 -->
 		<script src="../../js/utils.js"></script>
+		<script src="../../js/commodity-picture.js"></script>
 		<!-- 校验格式工具类 -->
 		<script src="../../js/validate.js"></script>
 
@@ -123,6 +124,9 @@
 				methods: {
 					jump(url) {
 						jump(url)
+					},
+					resolvePic(item) {
+						return window.resolveFrontPicture(item.picture, item.goodName, item.tableName);
 					},
 					pageList(status) {
 						this.status = status;

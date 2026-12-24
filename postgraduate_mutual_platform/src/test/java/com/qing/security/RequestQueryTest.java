@@ -29,4 +29,16 @@ class RequestQueryTest {
         assertThatThrownBy(() -> new com.qing.utils.Query<>(params)).isInstanceOf(ApiException.class)
                 .extracting(e -> ((ApiException) e).getStatus().value()).isEqualTo(400);
     }
+
+    @Test
+    void alwaysAllowsPrimaryKeyIdSortingUsedByAdminListPages() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("page", "1");
+        params.put("limit", "10");
+        params.put("sort", "id");
+        params.put("order", "desc");
+
+        Map<String, Object> sanitized = RequestQuery.sanitize(params, "title");
+        assertThat(sanitized).containsEntry("sort", "id").containsEntry("order", "desc");
+    }
 }

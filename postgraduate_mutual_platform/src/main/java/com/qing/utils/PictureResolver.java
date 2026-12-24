@@ -9,13 +9,13 @@ public final class PictureResolver {
     private PictureResolver() {}
 
     private static final String MATH_IMAGE =
-            "https://c.pxhere.com/photos/22/34/math_blackboard_education_classroom_chalkboard_chalk_learning_formula-562631.jpg!d";
+            "/postgraduate/front/img/commodity/books/kaoyan-math-review.png";
     private static final String BOOKS_IMAGE =
-            "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Stack_of_Books.jpg/1280px-Stack_of_Books.jpg";
+            "/postgraduate/front/img/commodity/books/generic-book-cover.png";
     private static final String TEXTBOOK_IMAGE =
-            "https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Textbook.JPG/1280px-Textbook.JPG";
+            "/postgraduate/front/img/commodity/books/li-yongle-linear-algebra.png";
     private static final String POLITICS_IMAGE =
-            "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Flag_of_the_People%27s_Republic_of_China.jpg/1280px-Flag_of_the_People%27s_Republic_of_China.jpg";
+            "/postgraduate/front/img/commodity/books/politics-memorization-handbook.png";
 
     private static final String[] FORCE_REPLACE_HOSTS = {
             "picsum.photos",
@@ -56,6 +56,9 @@ public final class PictureResolver {
         String normalized = normalizePicture(picture);
         if (StringUtils.isBlank(normalized)) {
             return expected;
+        }
+        if (normalized.startsWith("img/")) {
+            return "/postgraduate/front/" + normalized;
         }
         if (isPlaceholderHost(normalized)) {
             return expected;
