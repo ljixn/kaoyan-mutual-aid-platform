@@ -131,6 +131,11 @@
 - 推荐接口 `getMaterialRecommendations` 新增 `matchPercent`（按当前批次最高原始分归一化为 0–100% 整数，`score` 原始值保留不变），前端“为你推荐”卡片去掉星星图标和原始 `2.10` 分数展示，改为“协同匹配度：xx%”或“热门推荐”标签，并加小字注明“相对排序参考，非书籍评分”。
 - 重新截取并替换 `docs/screenshots` 下全部 6 张展示图，后端新增 `PictureResolverTest` 和 `RecommendationServiceImplTest`（总计 54 个单测）。
 
+### K. Docker 构建内 Maven 429 限流重试加固
+
+- 现象：CI 宿主机 `mvn verify` 通过，但 Compose job 在镜像构建阶段 `dependency:go-offline` 下载父 POM 时遭遇 Maven Central HTTP 429；外层 `docker compose up` 重试失败层后缓存丢失、重新全量下载，导致连续两次触发 429。
+- 修复：新增 `docker/maven-settings.xml`（`.dockerignore` 排除了 `.github`，因此为 Docker 构建提供独立配置）并 COPY 到镜像内；将 `go-offline` 与 `package` 的重试循环（最多 5 次、递增退避 20/40/60/80 秒）放入同一层 `RUN` 内部，保留已下载到 `/root/.m2` 的部分依赖。
+
 ## 当前限制与后续事项
 
 - 本机未安装 Docker；真实数据库集成测试改用本机隔离 MySQL 8.3 完成，Docker Testcontainers 与 Docker Compose + Playwright 链路仍需由 GitHub Actions 验证。

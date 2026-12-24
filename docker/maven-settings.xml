@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+    <!-- Maven Central occasionally rate-limits CI shared IPs (HTTP 429). -->
+    <profiles>
+        <profile>
+            <id>docker-resilient-downloads</id>
+            <properties>
+                <maven.wagon.http.retryHandler.count>6</maven.wagon.http.retryHandler.count>
+                <maven.wagon.http.retryHandler.interval>3000</maven.wagon.http.retryHandler.interval>
+                <maven.wagon.http.retryHandler.requestSentEnabled>true</maven.wagon.http.retryHandler.requestSentEnabled>
+                <maven.wagon.http.connectionManager.ttlSeconds>60</maven.wagon.http.connectionManager.ttlSeconds>
+            </properties>
+        </profile>
+    </profiles>
+    <activeProfiles>
+        <activeProfile>docker-resilient-downloads</activeProfile>
+    </activeProfiles>
+</settings>
