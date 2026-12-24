@@ -41,6 +41,7 @@ public class CartController {
         Map<String, Object> safeParams = RequestQuery.sanitize(params, "goodName", "tableName");
         if (!CurrentUser.isAdmin(request)) {
             cart.setUserId(CurrentUser.id(request));
+            cart.setUserRole(CurrentUser.role(request));
         }
         EntityWrapper<CartEntity> ew = new EntityWrapper<CartEntity>();
 		PageUtils page = cartService.queryPage(safeParams, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, cart), safeParams), safeParams));
@@ -67,6 +68,7 @@ public class CartController {
         CartEntity cart = new CartEntity();
         cart.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         cart.setUserId(CurrentUser.id(request));
+        cart.setUserRole(CurrentUser.role(request));
         cart.setTableName(requestBody.getTableName());
         cart.setGoodId(requestBody.getGoodId());
         cart.setGoodName(product.getName());
@@ -74,6 +76,8 @@ public class CartController {
         cart.setPicture(product.getPicture());
         cart.setQuantity(requestBody.getQuantity());
         cart.setAddTime(new Date());
+        cart.setCreatedTime(new Date());
+        cart.setDelFlag("1");
         cartService.insert(cart);
         return R.ok();
     }

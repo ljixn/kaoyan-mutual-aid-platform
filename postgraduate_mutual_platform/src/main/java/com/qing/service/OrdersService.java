@@ -13,13 +13,15 @@ public interface OrdersService extends IService<OrdersEntity> {
 
    	PageUtils queryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper);
 
-	PageUtils queryDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,Long userId);
+	PageUtils queryDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId, String userRole);
 
-	PageUtils queryFinishCommodityDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId);
+	PageUtils queryFinishCommodityDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                               Long userId, String userRole);
 
-	PageUtils queryFinishMaterialDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId);
+	PageUtils queryFinishMaterialDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                            Long userId, String userRole);
 
 
-	PageUtils queryDeliveryMaterialPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId);
+	PageUtils queryDeliveryMaterialPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                        Long userId, String userRole);
 }
-

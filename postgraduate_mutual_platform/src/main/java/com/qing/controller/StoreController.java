@@ -53,6 +53,7 @@ public class StoreController {
         params = RequestQuery.sanitize(params, "title", "tableName");
         if (!CurrentUser.isAdmin(request)) {
             store.setCreatedBy(CurrentUser.id(request));
+            store.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<StoreEntity> ew = new EntityWrapper<StoreEntity>();
         PageUtils page = storeService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, store), params), params));
@@ -67,6 +68,7 @@ public class StoreController {
         params = RequestQuery.sanitize(params, "title", "tableName");
         if (!CurrentUser.isAdmin(request)) {
             store.setCreatedBy(CurrentUser.id(request));
+            store.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<StoreEntity> ew = new EntityWrapper<StoreEntity>();
 		PageUtils page = storeService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, store), params), params));
@@ -126,6 +128,7 @@ public class StoreController {
         store.setTitle(product.getName());
         store.setPicture(product.getPicture());
         store.setCreatedBy(userId);
+        store.setOwnerRole(CurrentUser.role(request));
         store.setCreatedTime(new Date());
         store.setDelFlag("1");
         storeService.insert(store);

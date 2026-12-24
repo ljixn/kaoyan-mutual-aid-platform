@@ -157,6 +157,8 @@
 		<script src="./js/vue.js"></script>
 		<!-- 组件配置信息 -->
 		<script src="./js/config.js"></script>
+		<!-- 扩展模块配置 -->
+		<script src="./modules/config.js"></script>
 
 
 		<script>
@@ -182,14 +184,9 @@
 						window.location.href = `${window.FRONT_ADMIN_BASE || '/postgraduate/backend/'}index.html#/login`;
 					},
 					logout(){
-						localStorage.removeItem('Token');
-						localStorage.removeItem('role');
-						localStorage.removeItem('sessionTable');
-						localStorage.removeItem('account');
-						localStorage.removeItem('userId');
-						localStorage.removeItem('userTable');
-						localStorage.removeItem('iframeUrl');
-						window.parent.location.href = 'index.html';
+						layui.use(['http'], function() {
+							layui.http.logout(localStorage.getItem('userTable') || localStorage.getItem('role'));
+						});
 					}
 				},
 

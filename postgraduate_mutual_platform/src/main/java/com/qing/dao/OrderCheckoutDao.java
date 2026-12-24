@@ -15,9 +15,11 @@ import java.util.List;
 @Mapper
 public interface OrderCheckoutDao {
 
-    OrdersEntity findByIdempotencyKey(@Param("userId") Long userId, @Param("key") String key);
+    OrdersEntity findByIdempotencyKey(@Param("userId") Long userId, @Param("userRole") String userRole,
+                                      @Param("key") String key);
 
-    AddressEntity findOwnedAddress(@Param("id") Long id, @Param("userId") Long userId);
+    AddressEntity findOwnedAddress(@Param("id") Long id, @Param("userId") Long userId,
+                                   @Param("userRole") String userRole);
 
     CommodityEntity findCommodityForUpdate(@Param("id") Long id);
 
@@ -47,16 +49,17 @@ public interface OrderCheckoutDao {
                      @Param("targetStatus") String targetStatus);
 
     int updateAddress(@Param("id") Long id, @Param("previousStatus") String previousStatus,
-                      @Param("userId") Long userId, @Param("phone") String phone,
-                      @Param("detailAddress") String detailAddress);
+                      @Param("userId") Long userId, @Param("userRole") String userRole,
+                      @Param("phone") String phone, @Param("detailAddress") String detailAddress);
 
     int insertOrder(OrdersEntity order);
 
     OrdersEntity findOrderById(@Param("id") Long id);
 
-    List<OrdersEntity> findSellerPaidOrders(@Param("tableName") String tableName, @Param("sellerId") Long sellerId);
+    List<OrdersEntity> findSellerPaidOrders(@Param("tableName") String tableName, @Param("sellerId") Long sellerId,
+                                            @Param("sellerRole") String sellerRole);
 
-    int deleteOrder(@Param("id") Long id, @Param("userId") Long userId);
+    int deleteOrder(@Param("id") Long id, @Param("userId") Long userId, @Param("userRole") String userRole);
 
     int markSoldOutCommodity(@Param("id") Long id);
 

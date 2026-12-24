@@ -48,6 +48,7 @@ public class AddressController {
         address = new AddressEntity();
         if (!CurrentUser.isAdmin(request)) {
             address.setUserId(CurrentUser.id(request));
+            address.setUserRole(CurrentUser.role(request));
         }
         EntityWrapper<AddressEntity> ew = new EntityWrapper<AddressEntity>();
 		PageUtils page = addressService.queryPage(safeParams, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, address), safeParams), safeParams));
@@ -66,6 +67,7 @@ public class AddressController {
         params = RequestQuery.sanitize(params, "userName", "phone", "isDefault");
         if (!CurrentUser.isAdmin(request)) {
             address.setUserId(CurrentUser.id(request));
+            address.setUserRole(CurrentUser.role(request));
         }
         EntityWrapper<AddressEntity> ew = new EntityWrapper<AddressEntity>();
         PageUtils page = addressService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, address), params), params));
@@ -104,10 +106,12 @@ public class AddressController {
         copy(requestBody, address);
         address.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         address.setUserId(CurrentUser.id(request));
+        address.setUserRole(CurrentUser.role(request));
         address.setCreatedTime(new Date());
         address.setDelFlag("1");
         if("是".equals(address.getIsDefault())) {
-            addressService.updateForSet("is_default='否'", new EntityWrapper<AddressEntity>().eq("user_id", CurrentUser.id(request)));
+            addressService.updateForSet("is_default='否'", new EntityWrapper<AddressEntity>()
+                    .eq("user_id", CurrentUser.id(request)).eq("user_role", CurrentUser.role(request)));
         }
         addressService.insert(address);
         return R.ok();
@@ -129,7 +133,8 @@ public class AddressController {
         AddressEntity address = address(requestBody.getId(), request);
         copy(requestBody, address);
         if("是".equals(address.getIsDefault())) {
-            addressService.updateForSet("is_default='否'", new EntityWrapper<AddressEntity>().eq("user_id", address.getUserId()));
+            addressService.updateForSet("is_default='否'", new EntityWrapper<AddressEntity>()
+                    .eq("user_id", address.getUserId()).eq("user_role", address.getUserRole()));
         }
         addressService.updateById(address);//全部更新
         return R.ok();
@@ -140,7 +145,8 @@ public class AddressController {
      */
     @RequestMapping("/default")
     public R defaultAddress(HttpServletRequest request){
-        Wrapper<AddressEntity> wrapper = new EntityWrapper<AddressEntity>().eq("is_default", "是").eq("user_id", CurrentUser.id(request));
+        Wrapper<AddressEntity> wrapper = new EntityWrapper<AddressEntity>().eq("is_default", "是")
+                .eq("user_id", CurrentUser.id(request)).eq("user_role", CurrentUser.role(request));
         AddressEntity address = addressService.selectOne(wrapper);
         return R.ok().put("data", address);
     }

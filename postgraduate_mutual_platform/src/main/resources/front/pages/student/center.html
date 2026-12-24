@@ -164,14 +164,9 @@
 						jump(url)
 					},
 					logout(){
-						localStorage.removeItem('Token');
-						localStorage.removeItem('role');
-						localStorage.removeItem('sessionTable');
-						localStorage.removeItem('account');
-						localStorage.removeItem('userId');
-						localStorage.removeItem('userTable');
-						localStorage.removeItem('iframeUrl');
-						window.parent.location.href = '../login/login.html';
+						layui.use(['http'], function() {
+							layui.http.logout('student');
+						});
 					}
 				}
 			})

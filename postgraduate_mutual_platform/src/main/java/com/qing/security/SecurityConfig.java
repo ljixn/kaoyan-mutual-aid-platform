@@ -55,7 +55,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                         "/actuator/health", "/actuator/health/**").permitAll()
                 .antMatchers("/admin/login", "/student/login", "/teacher/login",
                         "/student/register", "/teacher/register").permitAll()
-                .antMatchers("/student/autoLogin", "/teacher/autoLogin", "/student/logout", "/teacher/logout", "/admin/logout").permitAll()
+                .antMatchers("/student/logout").hasRole("STUDENT")
+                .antMatchers("/teacher/logout").hasRole("TEACHER")
                 .antMatchers("/admin/register", "/admin/resetPass").hasRole("ADMIN")
                 .antMatchers("/admin/**", "/config/**", "/category/**", "/materialcategory/**",
                         "/informationcategory/**", "/commoditycategory/**").hasRole("ADMIN")

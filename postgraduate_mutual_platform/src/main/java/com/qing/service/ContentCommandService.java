@@ -32,6 +32,7 @@ public class ContentCommandService {
         updateCommodity(entity, request, false);
         entity.setId(newId());
         entity.setCreatedBy(CurrentUser.id(servletRequest));
+        entity.setOwnerRole(CurrentUser.role(servletRequest));
         entity.setStatus("未审核");
         entity.setDelFlag("1");
         entity.setCreatedTime(new Date());
@@ -51,6 +52,7 @@ public class ContentCommandService {
         updateMaterial(entity, request, false);
         entity.setId(newId());
         entity.setCreatedBy(CurrentUser.id(servletRequest));
+        entity.setOwnerRole(CurrentUser.role(servletRequest));
         entity.setStatus("未审核");
         entity.setCreatedTime(new Date());
         entity.setDelFlag("1");
@@ -71,6 +73,7 @@ public class ContentCommandService {
         updateExperience(entity, request, false);
         entity.setId(newId());
         entity.setCreatedBy(CurrentUser.id(servletRequest));
+        entity.setOwnerRole(CurrentUser.role(servletRequest));
         entity.setStatus("未审核");
         entity.setCreatedTime(new Date());
         entity.setClickNum(0);

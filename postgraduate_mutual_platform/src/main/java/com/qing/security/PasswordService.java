@@ -16,13 +16,21 @@ public class PasswordService {
         if (rawPassword == null || storedPassword == null) {
             return false;
         }
-        if (storedPassword.startsWith("$2a$") || storedPassword.startsWith("$2b$") || storedPassword.startsWith("$2y$")) {
+        if (isBcryptHash(storedPassword)) {
             return passwordEncoder.matches(rawPassword, storedPassword);
         }
         return rawPassword.equals(storedPassword);
     }
 
+    public boolean needsUpgrade(String storedPassword) {
+        return storedPassword != null && !isBcryptHash(storedPassword);
+    }
+
     public String encode(String rawPassword) {
         return passwordEncoder.encode(rawPassword);
+    }
+
+    private boolean isBcryptHash(String value) {
+        return value.startsWith("$2a$") || value.startsWith("$2b$") || value.startsWith("$2y$");
     }
 }

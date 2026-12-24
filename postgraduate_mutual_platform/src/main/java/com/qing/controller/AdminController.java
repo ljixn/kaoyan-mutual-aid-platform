@@ -52,6 +52,13 @@ public class AdminController {
             throw new ApiException(401, "账号或密码不正确");
         }
 
+        if (passwordService.needsUpgrade(admin.getPassword())) {
+            admin.setPassword(passwordService.encode(password));
+            if (!adminService.updateById(admin)) {
+                throw new ApiException(500, "登录凭证升级失败，请重试");
+            }
+        }
+
         String token = tokenService.generateToken(admin.getId(),account, "admin", "admin");
         return R.ok().put("token", token);
     }
@@ -85,8 +92,9 @@ public class AdminController {
      * @return
      */
     @PostMapping(value = "logout")
-    public R logout() {
-        return R.ok("退出成功，请清除本地 Token");
+    public R logout(HttpServletRequest request) {
+        tokenService.revokeToken(CurrentUser.id(request), "admin");
+        return R.ok("退出成功");
     }
 
     /**

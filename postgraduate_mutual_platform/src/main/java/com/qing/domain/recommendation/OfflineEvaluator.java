@@ -46,6 +46,8 @@ public class OfflineEvaluator {
         PreferenceDataset trainingData = PreferenceDataset.build(training, catalog, cutoff, halfLifeDays);
         MetricAccumulator collaborative = new MetricAccumulator();
         MetricAccumulator popular = new MetricAccumulator();
+        long collaborativeNanos = 0L;
+        long popularNanos = 0L;
         int coldUsers = 0;
         int insufficientCandidates = 0;
         int evaluatedUsers = 0;
@@ -69,11 +71,20 @@ public class OfflineEvaluator {
                 insufficientCandidates++;
             }
             evaluatedUsers++;
-            collaborative.add(trainingData.recommend(userId, parameters), expected, k);
-            popular.add(trainingData.popular(userId, k, trainItems), expected, k);
+            long started = System.nanoTime();
+            List<Recommendation> collaborativeResults = trainingData.recommend(userId, parameters);
+            long elapsedNanos = System.nanoTime() - started;
+            collaborativeNanos += elapsedNanos;
+            collaborative.add(collaborativeResults, expected, k);
+            started = System.nanoTime();
+            List<Recommendation> popularResults = trainingData.popular(userId, k, trainItems);
+            elapsedNanos = System.nanoTime() - started;
+            popularNanos += elapsedNanos;
+            popular.add(popularResults, expected, k);
         }
         return new EvaluationReport(k, cutoff, training.size(), testing.size(), evaluatedUsers,
-                coldUsers, insufficientCandidates, collaborative.report("collaborative"), popular.report("popular"),
+                coldUsers, insufficientCandidates, collaborative.report("collaborative", available.size(), collaborativeNanos),
+                popular.report("popular", available.size(), popularNanos),
                 evaluatedUsers == 0 ? "暂无同时具有训练行为和测试行为的用户；新用户冷启动单独覆盖，不计入离线效果" : null);
     }
 
@@ -83,6 +94,7 @@ public class OfflineEvaluator {
         private double hitRate;
         private double ndcg;
         private int users;
+        private final Set<Long> recommendedItems = new HashSet<>();
 
         void add(List<Recommendation> recommendations, Set<Long> expected, int k) {
             int hits = 0;
@@ -94,6 +106,7 @@ public class OfflineEvaluator {
                     continue;
                 }
                 rank++;
+                recommendedItems.add(recommendation.getResourceId());
                 if (expected.contains(recommendation.getResourceId())) {
                     hits++;
                     discountedGain += 1D / (Math.log(rank + 1) / Math.log(2));
@@ -110,13 +123,18 @@ public class OfflineEvaluator {
             users++;
         }
 
-        Map<String, Object> report(String algorithm) {
+        Map<String, Object> report(String algorithm, int catalogSize, long elapsedNanos) {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("algorithm", algorithm);
             result.put("precision", average(precision));
             result.put("recall", average(recall));
             result.put("hitRate", average(hitRate));
             result.put("ndcg", average(ndcg));
+            result.put("uniqueRecommendedItems", recommendedItems.size());
+            result.put("catalogSize", catalogSize);
+            result.put("catalogCoverage", catalogSize == 0 ? 0D : (double) recommendedItems.size() / catalogSize);
+            result.put("recommendationTimeMs", elapsedNanos / 1_000_000D);
+            result.put("averageRecommendationTimeMsPerUser", users == 0 ? 0D : elapsedNanos / 1_000_000D / users);
             return result;
         }
 

@@ -46,7 +46,7 @@ public class OrderCommandService {
         } catch (DuplicateKeyException exception) {
             return transactionTemplate.execute(status -> {
                 OrdersEntity duplicate = checkoutDao.findByIdempotencyKey(
-                        CurrentUser.id(servletRequest), request.getIdempotencyKey());
+                        CurrentUser.id(servletRequest), CurrentUser.role(servletRequest), request.getIdempotencyKey());
                 if (duplicate == null) throw exception;
                 requireSameCheckout(duplicate, request);
                 return duplicate;
@@ -56,53 +56,54 @@ public class OrderCommandService {
 
     private OrdersEntity doCheckout(ResourceRequest.Checkout request, HttpServletRequest servletRequest) {
         Long userId = CurrentUser.id(servletRequest);
-        OrdersEntity existing = checkoutDao.findByIdempotencyKey(userId, request.getIdempotencyKey());
+        String userRole = CurrentUser.role(servletRequest);
+        OrdersEntity existing = checkoutDao.findByIdempotencyKey(userId, userRole, request.getIdempotencyKey());
         if (existing != null) {
             requireSameCheckout(existing, request);
             return existing;
         }
-        AddressEntity address = checkoutDao.findOwnedAddress(request.getAddressId(), userId);
+        AddressEntity address = checkoutDao.findOwnedAddress(request.getAddressId(), userId, userRole);
         if (address == null) {
             throw new ApiException(404, "收货地址不存在");
         }
-        String role = CurrentUser.role(servletRequest);
         if (!Boolean.TRUE.equals(request.getPayNow())) {
             Product product = lockProduct(request.getTableName(), request.getGoodId());
-            requirePurchasable(product, userId);
-            Account account = lockAccount(userId, role);
+            requirePurchasable(product, userId, userRole);
+            Account account = lockAccount(userId, userRole);
             OrdersEntity order = newOrder(request, address, product, account.name,
-                    requirePrice(product.price).multiply(BigDecimal.valueOf(request.getQuantity())), userId);
+                    requirePrice(product.price).multiply(BigDecimal.valueOf(request.getQuantity())), userId, userRole);
             order.setStatus(OrderStatus.PENDING_PAYMENT.label());
             order.setPaymentMethod(null);
             checkoutDao.insertOrder(order);
             return order;
         }
         Product product = lockProduct(request.getTableName(), request.getGoodId());
-        requirePurchasable(product, userId);
+        requirePurchasable(product, userId, userRole);
         if (product.stock == null || product.stock < request.getQuantity()) {
             throw new ApiException(409, "库存不足");
         }
-        Account account = lockAccount(userId, role);
+        Account account = lockAccount(userId, userRole);
         BigDecimal totalPrice = requirePrice(product.price).multiply(BigDecimal.valueOf(request.getQuantity()));
-        if (debitAccount(userId, role, totalPrice) != 1) {
+        if (debitAccount(userId, userRole, totalPrice) != 1) {
             throw new ApiException(400, "余额不足，请先充值");
         }
         if (deductStock(request.getTableName(), product.id, request.getQuantity()) != 1) {
             throw new ApiException(409, "库存不足，请重试");
         }
-        OrdersEntity order = newOrder(request, address, product, account.name, totalPrice, userId);
+        OrdersEntity order = newOrder(request, address, product, account.name, totalPrice, userId, userRole);
         checkoutDao.insertOrder(order);
         recordPurchaseBehavior(order);
         return order;
     }
 
     private OrdersEntity newOrder(ResourceRequest.Checkout request, AddressEntity address, Product product,
-                                  String userName, BigDecimal totalPrice, Long userId) {
+                                  String userName, BigDecimal totalPrice, Long userId, String userRole) {
         OrdersEntity order = new OrdersEntity();
         order.setId(System.currentTimeMillis());
         order.setOrderId(UUID.randomUUID().toString().replace("-", ""));
         order.setTableName(request.getTableName());
         order.setUserId(userId);
+        order.setUserRole(userRole);
         order.setUserName(userName);
         order.setGoodId(product.id);
         order.setGoodName(product.name);
@@ -125,12 +126,13 @@ public class OrderCommandService {
     public OrdersEntity changeStatus(Long id, String targetLabel, HttpServletRequest request) {
         OrdersEntity order = requireOrder(id);
         Long operatorId = CurrentUser.id(request);
+        String operatorRole = CurrentUser.role(request);
         boolean admin = CurrentUser.isAdmin(request);
-        boolean buyer = operatorId.equals(order.getUserId());
+        boolean buyer = operatorId.equals(order.getUserId()) && operatorRole.equals(order.getUserRole());
         OrderStatus target = OrderStatus.fromLabel(targetLabel);
         OrderStatus current = OrderStatus.fromStoredLabel(order.getStatus());
         if (current == target) {
-            requireTransitionPermission(target, admin, buyer, isSeller(order, operatorId));
+            requireTransitionPermission(target, admin, buyer, isSeller(order, operatorId, operatorRole));
             return order;
         }
         if (!current.canTransitionTo(target)) {
@@ -139,24 +141,24 @@ public class OrderCommandService {
         if (target == OrderStatus.PAID) {
             if (!buyer) throw new ApiException(403, "仅买家可模拟支付该订单");
             Product product = lockProduct(order.getTableName(), order.getGoodId());
-            if (current == OrderStatus.PENDING_PAYMENT) requirePurchasable(product, order.getUserId());
+            if (current == OrderStatus.PENDING_PAYMENT) requirePurchasable(product, order.getUserId(), order.getUserRole());
             if (product.stock == null || product.stock < order.getQuantity()) throw new ApiException(409, "库存不足");
-            lockAccount(order.getUserId(), CurrentUser.role(request));
-            if (debitAccount(order.getUserId(), CurrentUser.role(request), requirePrice(order.getTotalPrice())) != 1) {
+            lockAccount(order.getUserId(), order.getUserRole());
+            if (debitAccount(order.getUserId(), order.getUserRole(), requirePrice(order.getTotalPrice())) != 1) {
                 throw new ApiException(400, "余额不足，请先充值");
             }
             if (deductStock(order.getTableName(), product.id, order.getQuantity()) != 1) {
                 throw new ApiException(409, "库存不足，请重试");
             }
         } else if (target == OrderStatus.SHIPPED || target == OrderStatus.REFUNDED) {
-            boolean seller = isSeller(order, operatorId);
+            boolean seller = isSeller(order, operatorId, operatorRole);
             requireTransitionPermission(target, admin, buyer, seller);
             if (target == OrderStatus.REFUNDED) {
                 refund(order);
             }
         } else if (target == OrderStatus.COMPLETED) {
             lockProduct(order.getTableName(), order.getGoodId());
-            requireTransitionPermission(target, admin, buyer, isSeller(order, operatorId));
+            requireTransitionPermission(target, admin, buyer, isSeller(order, operatorId, operatorRole));
         } else {
             requireTransitionPermission(target, admin, buyer, false);
         }
@@ -175,15 +177,18 @@ public class OrderCommandService {
     @Transactional
     public OrdersEntity updateAddress(Long id, Long addressId, HttpServletRequest request) {
         Long userId = CurrentUser.id(request);
-        AddressEntity address = checkoutDao.findOwnedAddress(addressId, userId);
+        String userRole = CurrentUser.role(request);
+        AddressEntity address = checkoutDao.findOwnedAddress(addressId, userId, userRole);
         if (address == null) throw new ApiException(404, "收货地址不存在");
         OrdersEntity order = requireOrder(id);
-        if (!userId.equals(order.getUserId())) throw new ApiException(403, "仅买家可修改收货地址");
+        if (!userId.equals(order.getUserId()) || !userRole.equals(order.getUserRole())) {
+            throw new ApiException(403, "仅买家可修改收货地址");
+        }
         OrderStatus current = OrderStatus.fromStoredLabel(order.getStatus());
         if (current != OrderStatus.PENDING_PAYMENT) {
             throw new ApiException(409, "仅待支付订单可修改收货地址");
         }
-        if (checkoutDao.updateAddress(id, current.label(), userId, address.getPhone(), address.getDetailAddress()) != 1) {
+        if (checkoutDao.updateAddress(id, current.label(), userId, userRole, address.getPhone(), address.getDetailAddress()) != 1) {
             throw new ApiException(409, "订单状态已变化，请刷新后重试");
         }
         order.setPhone(address.getPhone());
@@ -191,8 +196,9 @@ public class OrderCommandService {
         return order;
     }
 
-    private boolean isSeller(OrdersEntity order, Long userId) {
-        return userId.equals(lockProduct(order.getTableName(), order.getGoodId()).ownerId);
+    private boolean isSeller(OrdersEntity order, Long userId, String userRole) {
+        Product product = lockProduct(order.getTableName(), order.getGoodId());
+        return userId.equals(product.ownerId) && userRole.equals(product.ownerRole);
     }
 
     private Product lockProduct(String tableName, Long id) {
@@ -200,13 +206,13 @@ public class OrderCommandService {
             CommodityEntity product = commodityForOrder(id);
             if (product == null) throw new ApiException(404, "商品不存在");
             return new Product(product.getId(), product.getName(), product.getPicture(), product.getPrice(),
-                    product.getStock(), product.getCreatedBy(), product.getStatus());
+                    product.getStock(), product.getCreatedBy(), product.getOwnerRole(), product.getStatus());
         }
         if ("material".equals(tableName)) {
             MaterialEntity product = materialForOrder(id);
             if (product == null) throw new ApiException(404, "资料不存在");
             return new Product(product.getId(), product.getTitle(), product.getPicture(), product.getPrice(),
-                    product.getStock(), product.getCreatedBy(), product.getStatus());
+                    product.getStock(), product.getCreatedBy(), product.getOwnerRole(), product.getStatus());
         }
         throw new ApiException(400, "商品类型不正确");
     }
@@ -249,9 +255,11 @@ public class OrderCommandService {
         throw new ApiException(403, "仅考生或教师可下单");
     }
 
-    private void requirePurchasable(Product product, Long buyerId) {
+    private void requirePurchasable(Product product, Long buyerId, String buyerRole) {
         if (!"通过".equals(product.status)) throw new ApiException(409, "商品已下架或已售罄");
-        if (buyerId.equals(product.ownerId)) throw new ApiException(403, "不能购买自己发布的商品");
+        if (buyerId.equals(product.ownerId) && buyerRole.equals(product.ownerRole)) {
+            throw new ApiException(403, "不能购买自己发布的商品");
+        }
     }
 
     private int deductStock(String tableName, Long id, int quantity) {
@@ -267,17 +275,21 @@ public class OrderCommandService {
                 ? checkoutDao.restoreCommodityStock(order.getGoodId(), order.getQuantity())
                 : checkoutDao.restoreMaterialStock(order.getGoodId(), order.getQuantity());
         if (restored != 1) throw new ApiException(409, "商品不可用，无法回补库存");
-        if (checkoutDao.findStudentForUpdate(order.getUserId()) != null) {
-            if (checkoutDao.creditStudent(order.getUserId(), order.getTotalPrice()) != 1) {
+        if ("student".equals(order.getUserRole())) {
+            if (checkoutDao.findStudentForUpdate(order.getUserId()) == null
+                    || checkoutDao.creditStudent(order.getUserId(), order.getTotalPrice()) != 1) {
                 throw new ApiException(409, "买家账户不可用，无法退款");
             }
             return;
         }
-        if (checkoutDao.findTeacherForUpdate(order.getUserId()) != null
-                && checkoutDao.creditTeacher(order.getUserId(), order.getTotalPrice()) == 1) {
+        if ("teacher".equals(order.getUserRole())) {
+            if (checkoutDao.findTeacherForUpdate(order.getUserId()) == null
+                    || checkoutDao.creditTeacher(order.getUserId(), order.getTotalPrice()) != 1) {
+                throw new ApiException(409, "买家账户不可用，无法退款");
+            }
             return;
         }
-        throw new ApiException(409, "买家账户不可用，无法退款");
+        throw new ApiException(409, "买家角色无效，无法退款");
     }
 
     private BigDecimal requirePrice(BigDecimal price) {
@@ -322,16 +334,18 @@ public class OrderCommandService {
         private final BigDecimal price;
         private final Integer stock;
         private final Long ownerId;
+        private final String ownerRole;
         private final String status;
 
         private Product(Long id, String name, String picture, BigDecimal price, Integer stock,
-                        Long ownerId, String status) {
+                        Long ownerId, String ownerRole, String status) {
             this.id = id;
             this.name = name;
             this.picture = picture;
             this.price = price;
             this.stock = stock;
             this.ownerId = ownerId;
+            this.ownerRole = ownerRole;
             this.status = status;
         }
     }

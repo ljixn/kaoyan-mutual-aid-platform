@@ -83,11 +83,6 @@ export default {
   created() {
     this.setInputColor()
     this.getRandCode()
-    // let account = window.location.href.split("?")[1].split("=")[1];
-    // let table = window.location.href.split("&")[1].split("=")[1];
-    // if(account!=null&&table!=null){
-    //   this.autoLogin(account,table)
-    // }
   },
 
   methods: {
@@ -166,39 +161,6 @@ export default {
           this.$storage.set("role", this.rulesForm.role);
           this.$storage.set("sessionTable", this.tableName);
           this.$storage.set("account", this.rulesForm.account);
-          this.$http({
-            url: `${this.$storage.get("sessionTable")}/session`,
-            method: "get"
-          }).then(({ data }) => {
-            if (data && data.code === 0) {
-              this.$storage.set("userId", data.data.id);
-              this.$storage.set("userName", data.data.userName);
-            }
-          });
-          const redirect = this.$route.query.redirect;
-          const safeRedirect = redirect && redirect.startsWith('/') && !redirect.startsWith('//');
-          this.$router.replace({ path: safeRedirect ? redirect : '/index/' });
-        } else {
-          this.$message.error(data.msg);
-        }
-      });
-    },
-    autoLogin(account,table) {
-      this.$http({
-        url: `${table}/autoLogin?account=${account}`,
-        method: "post"
-      }).then(({ data }) => {
-        if (data && data.code === 0) {
-          this.$storage.set("Token", data.token);
-          if(table=='student'){
-            this.$storage.set("role", '考生');
-          }else if(table=='teacher'){
-            this.$storage.set("role", '教师');
-          }else{
-            this.$storage.set("role", '管理员');
-          }
-          this.$storage.set("sessionTable", table);
-          this.$storage.set("account", account);
           this.$http({
             url: `${this.$storage.get("sessionTable")}/session`,
             method: "get"

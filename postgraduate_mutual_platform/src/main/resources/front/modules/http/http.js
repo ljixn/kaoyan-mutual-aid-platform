@@ -6,6 +6,11 @@ layui.define(['jquery', 'layer'], function(exports) {
 	var baseurl = window.FRONT_API_BASE || '/postgraduate/';
 	var redirecting = false;
 	var lastError = '';
+	var sessionKeys = ['Token', 'role', 'userTable', 'sessionTable', 'account', 'userId', 'userName', 'iframeUrl'];
+
+	function clearSession() {
+		sessionKeys.forEach(function(key) { localStorage.removeItem(key); });
+	}
 
 	function notify(message) {
 		if (!message || message === lastError) return;
@@ -22,8 +27,7 @@ layui.define(['jquery', 'layer'], function(exports) {
 	function redirectToLogin() {
 		if (redirecting) return;
 		redirecting = true;
-		['Token', 'role', 'userTable', 'sessionTable', 'account', 'userId', 'userName', 'iframeUrl']
-			.forEach(function(key) { localStorage.removeItem(key); });
+		clearSession();
 		notify('登录已过期，请重新登录');
 		setTimeout(function() {
 			var topWindow = window.top;
@@ -116,6 +120,40 @@ layui.define(['jquery', 'layer'], function(exports) {
 			return send({
 				url: 'file/upload', type: 'post', data: formData, callback: callback,
 				errorCallback: errorCallback, contentType: false
+			});
+		},
+		logout: function(role) {
+			var endpointRole = role === 'teacher' ? 'teacher' : (role === 'admin' ? 'admin' : 'student');
+			var completed = false;
+			function finish(serverRevoked) {
+				if (completed) return;
+				completed = true;
+				clearSession();
+				if (!serverRevoked) {
+					layer.msg('服务端退出未完成，已清除本地登录状态', { time: 1500, icon: 5 });
+				}
+				setTimeout(function() {
+					var target = loginUrl();
+					try {
+						if (window.top && window.top.location.origin === window.location.origin) {
+							window.top.location.replace(target);
+							return;
+						}
+					} catch (ignore) {}
+					window.location.replace(target);
+				}, serverRevoked ? 0 : 600);
+			}
+			jquery.ajax({
+				url: baseurl + endpointRole + '/logout',
+				type: 'POST',
+				dataType: 'json',
+				timeout: 5000,
+				beforeSend: function(xhr) {
+					var token = localStorage.getItem('Token');
+					if (token) xhr.setRequestHeader('Token', token);
+				},
+				success: function(result) { finish(result && Number(result.code) === 0); },
+				error: function() { finish(false); }
 			});
 		}
 	};

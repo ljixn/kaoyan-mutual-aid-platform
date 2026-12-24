@@ -115,6 +115,7 @@ public class CommodityController {
         params = RequestQuery.sanitize(params, "name", "categoryName", "status", "createdTime");
         if(!CurrentUser.isAdmin(request)){
             commodity.setCreatedBy(CurrentUser.id(request));
+            commodity.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<CommodityEntity> ew = new EntityWrapper<CommodityEntity>();
         PageUtils page = commodityService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, commodity), params), params));
@@ -147,7 +148,8 @@ public class CommodityController {
         if (commodity == null) throw new ApiException(404, "商品不存在");
         if ("通过".equals(commodity.getStatus())) return;
         if (request.getAttribute(CurrentUser.USER_ID) == null
-                || (!CurrentUser.isAdmin(request) && !CurrentUser.id(request).equals(commodity.getCreatedBy()))) {
+                || (!CurrentUser.isAdmin(request) && (!CurrentUser.id(request).equals(commodity.getCreatedBy())
+                    || !CurrentUser.role(request).equals(commodity.getOwnerRole())))) {
             throw new ApiException(404, "商品不存在");
         }
     }

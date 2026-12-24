@@ -37,8 +37,8 @@ public interface UserBehaviorDao extends BaseMapper<UserBehaviorEntity> {
 
     @Select("SELECT COUNT(*) FROM (SELECT id FROM user_behavior WHERE user_id = #{behavior.userId} "
             + "AND resource_id = #{behavior.resourceId} AND resource_type = #{behavior.resourceType} "
-            + "AND behavior_type = #{behavior.behaviorType} AND behavior_time &gt; #{since} "
-            + "AND behavior_time &lt;= #{behavior.behaviorTime} AND del_flag = '1' LIMIT 1) duplicate_event")
+            + "AND behavior_type = #{behavior.behaviorType} AND behavior_time > #{since} "
+            + "AND behavior_time <= #{behavior.behaviorTime} AND del_flag = '1' LIMIT 1) duplicate_event")
     int countRecentDuplicate(@Param("behavior") UserBehaviorEntity behavior, @Param("since") java.util.Date since);
 
     @Insert("INSERT INTO user_behavior (id, user_id, resource_id, resource_type, behavior_type, "

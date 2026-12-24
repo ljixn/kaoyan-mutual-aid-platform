@@ -66,13 +66,14 @@ class OrderCommandServiceTest {
         AddressEntity address = new AddressEntity();
         address.setPhone("13800138000");
         address.setDetailAddress("测试地址");
-        when(checkoutDao.findOwnedAddress(30L, 10L)).thenReturn(address);
+        when(checkoutDao.findOwnedAddress(30L, 10L, "student")).thenReturn(address);
         CommodityEntity product = new CommodityEntity();
         product.setId(20L);
         product.setName("考研数学");
         product.setPrice(new BigDecimal("29.90"));
         product.setStock(5);
         product.setCreatedBy(99L);
+        product.setOwnerRole("student");
         product.setStatus("通过");
         when(checkoutDao.findCommodityForUpdate(20L)).thenReturn(product);
         StudentEntity student = new StudentEntity();
@@ -102,7 +103,7 @@ class OrderCommandServiceTest {
         existing.setQuantity(request.getQuantity());
         existing.setAddressId(request.getAddressId());
         existing.setIdempotencyKey(request.getIdempotencyKey());
-        when(checkoutDao.findByIdempotencyKey(10L, request.getIdempotencyKey())).thenReturn(existing);
+        when(checkoutDao.findByIdempotencyKey(10L, "student", request.getIdempotencyKey())).thenReturn(existing);
 
         assertEquals(existing, commandService.checkout(request, servletRequest));
 
@@ -119,7 +120,7 @@ class OrderCommandServiceTest {
         existing.setQuantity(request.getQuantity());
         existing.setAddressId(31L);
         existing.setIdempotencyKey(request.getIdempotencyKey());
-        when(checkoutDao.findByIdempotencyKey(10L, request.getIdempotencyKey())).thenReturn(existing);
+        when(checkoutDao.findByIdempotencyKey(10L, "student", request.getIdempotencyKey())).thenReturn(existing);
 
         assertThrows(ApiException.class, () -> commandService.checkout(request, servletRequest));
 
@@ -143,13 +144,14 @@ class OrderCommandServiceTest {
     void createsPendingOrderWithoutDebiting() {
         ResourceRequest.Checkout request = checkoutRequest();
         request.setPayNow(false);
-        when(checkoutDao.findOwnedAddress(30L, 10L)).thenReturn(new AddressEntity());
+        when(checkoutDao.findOwnedAddress(30L, 10L, "student")).thenReturn(new AddressEntity());
         CommodityEntity product = new CommodityEntity();
         product.setId(20L);
         product.setName("考研数学");
         product.setPrice(new BigDecimal("29.90"));
         product.setStock(5);
         product.setCreatedBy(99L);
+        product.setOwnerRole("student");
         product.setStatus("通过");
         when(checkoutDao.findCommodityForUpdate(20L)).thenReturn(product);
         when(checkoutDao.findStudentForUpdate(10L)).thenReturn(new StudentEntity());
@@ -161,6 +163,54 @@ class OrderCommandServiceTest {
         assertEquals(OrderStatus.PENDING_PAYMENT.label(), captor.getValue().getStatus());
         verify(checkoutDao, never()).debitStudent(any(), any());
         verify(checkoutDao, never()).deductCommodityStock(any(), any(Integer.class));
+    }
+
+    @Test
+    void sameNumericIdOfAnotherRoleIsNotRecognizedAsBuyer() {
+        OrdersEntity order = new OrdersEntity();
+        order.setId(1L);
+        order.setUserId(10L);
+        order.setUserRole("student");
+        order.setStatus("待支付");
+        order.setGoodId(20L);
+        order.setTableName("commodity");
+        when(checkoutDao.findOrderById(1L)).thenReturn(order);
+        servletRequest.setAttribute(CurrentUser.ROLE, "teacher");
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> commandService.changeStatus(1L, "已支付", servletRequest));
+
+        assertEquals(403, error.getStatus().value());
+        verify(checkoutDao, never()).debitTeacher(any(), any());
+    }
+
+    @Test
+    void teacherRefundUsesTeacherBalanceEvenWhenStudentSharesSameId() {
+        OrdersEntity order = new OrdersEntity();
+        order.setId(1L);
+        order.setUserId(10L);
+        order.setUserRole("teacher");
+        order.setGoodId(20L);
+        order.setTableName("commodity");
+        order.setQuantity(1);
+        order.setTotalPrice(new BigDecimal("10.00"));
+        order.setStatus("已支付");
+        CommodityEntity product = new CommodityEntity();
+        product.setId(20L);
+        product.setCreatedBy(999L);
+        product.setOwnerRole("student");
+        when(checkoutDao.findOrderById(1L)).thenReturn(order);
+        when(checkoutDao.findCommodityForUpdate(20L)).thenReturn(product);
+        when(checkoutDao.findTeacherForUpdate(10L)).thenReturn(new com.qing.entity.TeacherEntity());
+        when(checkoutDao.creditTeacher(10L, new BigDecimal("10.00"))).thenReturn(1);
+        when(checkoutDao.restoreCommodityStock(20L, 1)).thenReturn(1);
+        when(checkoutDao.updateStatus(1L, "已支付", "已退款")).thenReturn(1);
+        servletRequest.setAttribute(CurrentUser.USER_ID, 999L);
+
+        commandService.changeStatus(1L, "已退款", servletRequest);
+
+        verify(checkoutDao).creditTeacher(10L, new BigDecimal("10.00"));
+        verify(checkoutDao, never()).creditStudent(any(), any());
     }
 
     private ResourceRequest.Checkout checkoutRequest() {

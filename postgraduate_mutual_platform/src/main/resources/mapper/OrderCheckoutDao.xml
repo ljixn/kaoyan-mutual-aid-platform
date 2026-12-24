@@ -5,14 +5,14 @@
     <insert id="insertOrder" parameterType="com.qing.entity.OrdersEntity">
         INSERT INTO `order` (id, order_id, table_name, user_id, user_name, phone, good_id, good_name,
             picture, quantity, total_price, price, status, detail_address, created_time, del_flag,
-            idempotency_key, payment_method, address_id)
+            idempotency_key, payment_method, address_id, user_role)
         VALUES (#{id}, #{orderId}, #{tableName}, #{userId}, #{userName}, #{phone}, #{goodId}, #{goodName},
             #{picture}, #{quantity}, #{totalPrice}, #{price}, #{status}, #{detailAddress}, #{createdTime}, #{delFlag},
-            #{idempotencyKey}, #{paymentMethod}, #{addressId})
+            #{idempotencyKey}, #{paymentMethod}, #{addressId}, #{userRole})
     </insert>
 
     <select id="findByIdempotencyKey" resultType="com.qing.entity.OrdersEntity">
-        SELECT * FROM `order` WHERE user_id = #{userId} AND idempotency_key = #{key}
+        SELECT * FROM `order` WHERE user_id = #{userId} AND user_role = #{userRole} AND idempotency_key = #{key}
     </select>
 
     <select id="findOrderById" resultType="com.qing.entity.OrdersEntity">
@@ -21,22 +21,24 @@
 
     <select id="findSellerPaidOrders" resultType="com.qing.entity.OrdersEntity">
         SELECT o.* FROM `order` o JOIN commodity c ON o.good_id = c.id
-        WHERE o.table_name = 'commodity' AND o.status = '已支付' AND o.del_flag = '1' AND c.created_by = #{sellerId}
+        WHERE o.table_name = 'commodity' AND o.status = '已支付' AND o.del_flag = '1'
+            AND c.created_by = #{sellerId} AND c.owner_role = #{sellerRole}
         <if test="tableName == 'material'">AND 1 = 0</if>
         UNION ALL
         SELECT o.* FROM `order` o JOIN material m ON o.good_id = m.id
-        WHERE o.table_name = 'material' AND o.status = '已支付' AND o.del_flag = '1' AND m.created_by = #{sellerId}
+        WHERE o.table_name = 'material' AND o.status = '已支付' AND o.del_flag = '1'
+            AND m.created_by = #{sellerId} AND m.owner_role = #{sellerRole}
         <if test="tableName == 'commodity'">AND 1 = 0</if>
         ORDER BY created_time DESC
     </select>
 
     <update id="deleteOrder">
-        UPDATE `order` SET del_flag = '0' WHERE id = #{id} AND user_id = #{userId}
+        UPDATE `order` SET del_flag = '0' WHERE id = #{id} AND user_id = #{userId} AND user_role = #{userRole}
             AND status IN ('待支付', '未支付', '已取消')
     </update>
 
     <select id="findOwnedAddress" resultType="com.qing.entity.AddressEntity">
-        SELECT * FROM address WHERE id = #{id} AND user_id = #{userId} AND del_flag = '1'
+        SELECT * FROM address WHERE id = #{id} AND user_id = #{userId} AND user_role = #{userRole} AND del_flag = '1'
     </select>
 
     <select id="findCommodityForUpdate" resultType="com.qing.entity.CommodityEntity">
@@ -104,7 +106,7 @@
 
     <update id="updateAddress">
         UPDATE `order` SET phone = #{phone}, detail_address = #{detailAddress}
-        WHERE id = #{id} AND user_id = #{userId} AND status = #{previousStatus}
+        WHERE id = #{id} AND user_id = #{userId} AND user_role = #{userRole} AND status = #{previousStatus}
     </update>
 
     <update id="markSoldOutCommodity">

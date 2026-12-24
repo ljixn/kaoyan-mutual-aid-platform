@@ -61,6 +61,7 @@ public class ExperienceEntity<T> implements Serializable {
     private Integer clickNum;
 
     private Long createdBy;
+    private String ownerRole;
 
     @JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")
     @DateTimeFormat

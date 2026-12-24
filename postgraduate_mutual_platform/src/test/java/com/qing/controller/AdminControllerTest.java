@@ -2,10 +2,14 @@ package com.qing.controller;
 
 import com.qing.common.R;
 import com.qing.entity.AdminEntity;
+import com.qing.dto.LoginRequest;
+import com.qing.security.CurrentUser;
 import com.qing.security.PasswordService;
 import com.qing.service.AdminService;
+import com.qing.service.TokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -21,6 +25,7 @@ import static org.mockito.Mockito.when;
 class AdminControllerTest {
 
     private final AdminService adminService = mock(AdminService.class);
+    private final TokenService tokenService = mock(TokenService.class);
     private final PasswordService passwordService = new PasswordService(new BCryptPasswordEncoder());
     private final AdminController controller = new AdminController();
     private final AdminEntity admin = new AdminEntity();
@@ -31,8 +36,37 @@ class AdminControllerTest {
         admin.setAccount("target-admin");
         admin.setPassword("old-password-hash");
         ReflectionTestUtils.setField(controller, "adminService", adminService);
+        ReflectionTestUtils.setField(controller, "tokenService", tokenService);
         ReflectionTestUtils.setField(controller, "passwordService", passwordService);
         when(adminService.selectOne(any())).thenReturn(admin);
+    }
+
+    @Test
+    void upgradesLegacyPasswordAfterSuccessfulLogin() {
+        admin.setPassword("legacy-password");
+        LoginRequest request = new LoginRequest();
+        request.setAccount("target-admin");
+        request.setPassword("legacy-password");
+        when(tokenService.generateToken(42L, "target-admin", "admin", "admin")).thenReturn("new-token");
+        when(adminService.updateById(admin)).thenReturn(true);
+
+        R result = controller.login(request);
+
+        assertThat(result.get("token")).isEqualTo("new-token");
+        assertThat(admin.getPassword()).isNotEqualTo("legacy-password");
+        assertThat(passwordService.matches("legacy-password", admin.getPassword())).isTrue();
+        assertThat(passwordService.needsUpgrade(admin.getPassword())).isFalse();
+        verify(adminService).updateById(admin);
+    }
+
+    @Test
+    void revokesTheAdminSessionOnLogout() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(CurrentUser.USER_ID, 42L);
+
+        controller.logout(request);
+
+        verify(tokenService).revokeToken(42L, "admin");
     }
 
     @Test

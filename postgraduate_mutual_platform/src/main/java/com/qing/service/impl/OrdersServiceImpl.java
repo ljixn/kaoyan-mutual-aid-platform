@@ -47,17 +47,19 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersDao, OrdersEntity> impl
     }
 
     @Override
-    public PageUtils queryDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,Long userId) {
-        return querySellerCompletedPage(params, wrapper, "commodity", userId);
+    public PageUtils queryDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId, String userRole) {
+        return querySellerCompletedPage(params, wrapper, "commodity", userId, userRole);
     }
 
     @Override
-    public PageUtils queryFinishCommodityDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId) {
+    public PageUtils queryFinishCommodityDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                                      Long userId, String userRole) {
         Page<OrdersEntity> page =new Query<OrdersEntity>(params).getPage();
         EntityWrapper<CommodityEntity> products = new EntityWrapper<>();
-        List<CommodityEntity> commodities = commodityService.selectList(products.eq("created_by", userId));
+        List<CommodityEntity> commodities = commodityService.selectList(
+                products.eq("created_by", userId).eq("owner_role", userRole));
         List<OrdersEntity> orders = commodities.isEmpty() ? new ArrayList<>()
-                : orderCheckoutDao.findSellerPaidOrders("commodity", userId);
+                : orderCheckoutDao.findSellerPaidOrders("commodity", userId, userRole);
         int fromIndex = Math.min((page.getCurrent() - 1) * page.getSize(), orders.size());
         int toIndex = Math.min(fromIndex + page.getSize(), orders.size());
         page.setRecords(orders.subList(fromIndex, toIndex));
@@ -68,12 +70,14 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersDao, OrdersEntity> impl
     }
 
     @Override
-    public PageUtils queryFinishMaterialDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId) {
+    public PageUtils queryFinishMaterialDeliveryPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                                     Long userId, String userRole) {
         Page<OrdersEntity> page =new Query<OrdersEntity>(params).getPage();
         EntityWrapper<MaterialEntity> products = new EntityWrapper<>();
-        List<MaterialEntity> materials = materialService.selectList(products.eq("created_by", userId));
+        List<MaterialEntity> materials = materialService.selectList(
+                products.eq("created_by", userId).eq("owner_role", userRole));
         List<OrdersEntity> orders = materials.isEmpty() ? new ArrayList<>()
-                : orderCheckoutDao.findSellerPaidOrders("material", userId);
+                : orderCheckoutDao.findSellerPaidOrders("material", userId, userRole);
         int fromIndex = Math.min((page.getCurrent() - 1) * page.getSize(), orders.size());
         int toIndex = Math.min(fromIndex + page.getSize(), orders.size());
         page.setRecords(orders.subList(fromIndex, toIndex));
@@ -84,14 +88,15 @@ public class OrdersServiceImpl extends ServiceImpl<OrdersDao, OrdersEntity> impl
     }
 
     @Override
-    public PageUtils queryDeliveryMaterialPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper, Long userId) {
-        return querySellerCompletedPage(params, wrapper, "material", userId);
+    public PageUtils queryDeliveryMaterialPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
+                                               Long userId, String userRole) {
+        return querySellerCompletedPage(params, wrapper, "material", userId, userRole);
     }
 
     private PageUtils querySellerCompletedPage(Map<String, Object> params, Wrapper<OrdersEntity> wrapper,
-                                              String tableName, Long userId) {
+                                               String tableName, Long userId, String userRole) {
         Page<OrdersView> page = new Query<OrdersView>(params).getPage();
-        page.setRecords(baseMapper.selectSellerCompletedOrders(page, tableName, userId, wrapper));
+        page.setRecords(baseMapper.selectSellerCompletedOrders(page, tableName, userId, userRole, wrapper));
         return new PageUtils(page);
     }
 }

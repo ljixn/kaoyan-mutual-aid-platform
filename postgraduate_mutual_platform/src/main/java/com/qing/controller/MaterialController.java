@@ -50,6 +50,7 @@ public class MaterialController {
         params = RequestQuery.sanitize(params, "title", "categoryName", "status", "createdTime");
         if(!CurrentUser.isAdmin(request)){
             materialEntity.setCreatedBy(CurrentUser.id(request));
+            materialEntity.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<MaterialEntity> ew = new EntityWrapper<MaterialEntity>();
         PageUtils page = materialService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, materialEntity), params), params));
@@ -124,6 +125,7 @@ public class MaterialController {
         params = RequestQuery.sanitize(params, "title", "categoryName", "status", "createdTime");
         if(!CurrentUser.isAdmin(request)){
             material.setCreatedBy(CurrentUser.id(request));
+            material.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<MaterialEntity> ew = new EntityWrapper<MaterialEntity>();
         PageUtils page = materialService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, material), params), params));
@@ -170,7 +172,8 @@ public class MaterialController {
         if (material == null) throw new ApiException(404, "资料不存在");
         if ("通过".equals(material.getStatus())) return;
         if (request.getAttribute(CurrentUser.USER_ID) == null
-                || (!CurrentUser.isAdmin(request) && !CurrentUser.id(request).equals(material.getCreatedBy()))) {
+                || (!CurrentUser.isAdmin(request) && (!CurrentUser.id(request).equals(material.getCreatedBy())
+                    || !CurrentUser.role(request).equals(material.getOwnerRole())))) {
             throw new ApiException(404, "资料不存在");
         }
     }

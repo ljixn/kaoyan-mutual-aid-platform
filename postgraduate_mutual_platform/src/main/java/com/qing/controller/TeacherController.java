@@ -61,18 +61,20 @@ public class TeacherController {
         if(teacher==null || !passwordService.matches(password, teacher.getPassword())) {
             throw new ApiException(401, "账号或密码不正确");
         }
+        if (passwordService.needsUpgrade(teacher.getPassword())) {
+            teacher.setPassword(passwordService.encode(password));
+            if (!teacherService.updateById(teacher)) {
+                throw new ApiException(500, "登录凭证升级失败，请重试");
+            }
+        }
         String token = tokenService.generateToken(teacher.getId(), account,"teacher", "teacher" );
         return R.ok().put("token", token);
     }
 
-    @RequestMapping(value = "/autoLogin")
-    public R autoLogin(String account, HttpServletRequest request) {
-        throw new ApiException(403, "自动登录已关闭，请使用账号密码登录");
-    }
-
     @PostMapping("/logout")
-    public R logout() {
-        return R.ok("退出成功，请清除本地 Token");
+    public R logout(HttpServletRequest request) {
+        tokenService.revokeToken(CurrentUser.id(request), "teacher");
+        return R.ok("退出成功");
     }
 
     /**

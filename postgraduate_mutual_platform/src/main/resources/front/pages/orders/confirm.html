@@ -37,7 +37,7 @@
 					</thead>
 					<tbody>
 						<tr v-for="(item,index) in addressList" v-bind:key="index">
-							<td><input type="radio" :value="index" name="address" /></td>
+							<td><input type="radio" :value="index" name="address" :checked="index === 0" /></td>
 							<td>{{item.userName}} </td>
 							<td>{{item.phone}}</td>
 							<td>{{item.detailAddress}}</td>
@@ -86,7 +86,7 @@
 					<span style="font-size: 18px;font-weight: bold;color: #ce0b07;margin-right: 20px;">
 						总价：{{totalPrice}}元
 					</span>
-					<button @click="payClick()" type="button" class="layui-btn layui-btn-lg btn-theme">
+					<button @click="payClick()" type="button" class="layui-btn layui-btn-lg btn-theme" :disabled="submitting">
 						<i class="layui-icon">&#xe657;</i> 模拟支付并下单
 					</button>
 				</div>
@@ -118,7 +118,6 @@
 					// 当前用户信息
 					user: {},
 					submitting: false,
-					idempotencyKey: genTradeNo() + '-' + Math.random().toString(36).substring(2, 12)
 				},
 				computed: {
 					totalPrice: function() {
@@ -136,14 +135,15 @@
 					payClick() {
 						if (this.submitting) return
 						var index = layui.jquery('input[name=address]:checked').val();
-						if (index === undefined) {
+						var address = index === undefined ? null : this.addressList[Number(index)];
+						if (!address) {
 							layui.layer.msg('请选择收货地址', {
 								time: 2000,
 								icon: 5
 							});
 							return
 						}
-						var item = this.dataList[0]
+						var item = this.dataList && this.dataList[0]
 						if (!item) return
 						if (this.dataList.length > 1) {
 							layui.layer.msg('请分别提交每件商品，以便独立校验库存和订单状态')
@@ -151,13 +151,22 @@
 						}
 						this.submitting = true
 						var self = this
+						var signature = [item.tableName, item.goodId, item.quantity, address.id].join(':')
+						var saved = null
+						try { saved = JSON.parse(localStorage.getItem('orderIdempotency') || 'null') } catch (ignore) {}
+						var key = saved && saved.signature === signature && saved.key
+							? saved.key
+							: genTradeNo() + '-' + Math.random().toString(36).substring(2, 12)
+						localStorage.setItem('orderIdempotency', JSON.stringify({ signature: signature, key: key }))
 						layui.http.requestJson('orders/checkout', 'post', {
 							tableName: item.tableName,
 							goodId: item.goodId,
 							quantity: item.quantity,
-							addressId: this.addressList[index].id,
-							idempotencyKey: this.idempotencyKey
+							addressId: address.id,
+							idempotencyKey: key
 						}, function(res) {
+							localStorage.removeItem('orderIdempotency')
+							localStorage.removeItem('orderGoods')
 							if (item.id) {
 								layui.http.requestJson('cart/delete', 'post', [item.id], function() {})
 							}

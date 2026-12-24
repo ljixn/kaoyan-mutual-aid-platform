@@ -41,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,6 +77,8 @@ class MySqlOrderRecommendationIT {
         jdbc.update("DELETE FROM address");
         jdbc.update("DELETE FROM commodity");
         jdbc.update("DELETE FROM material");
+        jdbc.update("DELETE FROM cart");
+        jdbc.update("DELETE FROM teacher");
         jdbc.update("DELETE FROM recommendation");
         jdbc.update("DELETE FROM recommendation_batch");
         jdbc.update("DELETE FROM user_rating");
@@ -105,6 +108,46 @@ class MySqlOrderRecommendationIT {
                 + "VALUES (11,'other','student','student','other-user-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())");
         mockMvc.perform(get("/orders/detail/{id}", order.getId()).header("Token", "other-user-token"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void logoutRequiresAuthenticationAndRevokesTheStudentToken() throws Exception {
+        mockMvc.perform(post("/student/logout")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/teacher/logout")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/admin/logout")).andExpect(status().isUnauthorized());
+
+        String[][] sessions = {
+                {"10", "student", "/student/logout", "student-logout-token"},
+                {"20", "teacher", "/teacher/logout", "teacher-logout-token"},
+                {"30", "admin", "/admin/logout", "admin-logout-token"}
+        };
+        for (String[] session : sessions) {
+            jdbc.update("INSERT INTO token (user_id,account,table_name,role,token,expired_time,created_time) "
+                            + "VALUES (?, 'test-user', ?, ?, ?, DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())",
+                    Long.valueOf(session[0]), session[1], session[1], session[3]);
+        }
+
+        mockMvc.perform(post("/teacher/logout").header("Token", "student-logout-token"))
+                .andExpect(status().isForbidden());
+        for (String[] session : sessions) {
+            mockMvc.perform(post(session[2]).header("Token", session[3]))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(0));
+            mockMvc.perform(post(session[2]).header("Token", session[3]))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void invalidOrExpiredTokenAllowsPublicBrowsingButStillRejectsProtectedApis() throws Exception {
+        mockMvc.perform(get("/commodity/list").header("Token", "expired-or-unknown-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        mockMvc.perform(get("/commodity/detail/{id}", 20L).header("Token", "expired-or-unknown-token"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/student/session").header("Token", "expired-or-unknown-token"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/student/logout").header("Token", "expired-or-unknown-token"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -143,6 +186,37 @@ class MySqlOrderRecommendationIT {
         assertEquals(0, money(10L).compareTo(new BigDecimal("1.00")));
         assertEquals(5, stock());
         assertEquals(0, count("user_behavior"));
+    }
+
+    @Test
+    void materialPurchaseRecordsDeduplicatedBehaviorInRealMySql() {
+        jdbc.update("INSERT INTO material (id,title,price,stock,created_by,created_time,status,del_flag) "
+                + "VALUES (25,'考研资料购买测试',10,3,999,NOW(),'通过','1')");
+        ResourceRequest.Checkout request = checkout(10L, "material-purchase-behavior");
+        request.setTableName("material");
+        request.setGoodId(25L);
+
+        OrdersEntity order = orderCommandService.checkout(request, request(10L));
+
+        assertEquals("已支付", order.getStatus());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM user_behavior WHERE user_id=10 "
+                + "AND resource_id=25 AND resource_type='material' AND behavior_type='purchase' AND del_flag='1'", Integer.class));
+        assertEquals(2, jdbc.queryForObject("SELECT stock FROM material WHERE id=25", Integer.class));
+        assertEquals(0, money(10L).compareTo(new BigDecimal("90.00")));
+    }
+
+    @Test
+    void cartSaveWritesRequiredAuditColumnsAndRole() throws Exception {
+        jdbc.update("INSERT INTO token (user_id,account,table_name,role,token,expired_time,created_time) "
+                + "VALUES (10,'buyer10','student','student','cart-save-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())");
+
+        mockMvc.perform(post("/cart/save").header("Token", "cart-save-token")
+                        .contentType("application/json;charset=UTF-8")
+                        .content("{\"tableName\":\"commodity\",\"goodId\":20,\"quantity\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM cart WHERE user_id=10 "
+                + "AND user_role='student' AND del_flag='1' AND created_time IS NOT NULL", Integer.class));
     }
 
     @Test
@@ -201,6 +275,72 @@ class MySqlOrderRecommendationIT {
         assertEquals("SIMULATED_REFUND", refunded.getPaymentMethod());
         assertEquals(0, money(10L).compareTo(new BigDecimal("100.00")));
         assertEquals(5, stock());
+    }
+
+    @Test
+    void sameNumericIdAcrossRolesCannotMixOrdersAddressesCartsContentOrRefunds() throws Exception {
+        jdbc.update("INSERT INTO teacher (id,user_name,account,password,email,phone,money,created_time,status,del_flag) "
+                + "VALUES (10,'同名教师','teacher10','unused','teacher10@example.invalid','13900000000',200,NOW(),'1','1')");
+        jdbc.update("INSERT INTO address (id,user_id,user_role,user_name,phone,user_phone,detail_address,is_default,created_time,del_flag) "
+                + "VALUES (310,10,'teacher','同名教师','13900000000','13900000000','教师地址','是',NOW(),'1')");
+        jdbc.update("INSERT INTO commodity (id,name,price,stock,created_by,owner_role,created_time,status,del_flag) VALUES "
+                + "(50,'学生同号商品',10,5,10,'student',NOW(),'通过','1'),"
+                + "(51,'教师同号商品',10,5,10,'teacher',NOW(),'通过','1')");
+        jdbc.update("INSERT INTO cart (id,user_id,user_role,good_id,good_name,quantity,del_flag,table_name,created_time) VALUES "
+                + "(401,10,'student',20,'学生购物车',1,'1','commodity',NOW()),"
+                + "(402,10,'teacher',20,'教师购物车',1,'1','commodity',NOW())");
+        jdbc.update("INSERT INTO token (user_id,account,table_name,role,token,expired_time,created_time) VALUES "
+                + "(10,'student10','student','student','shared-student-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW()),"
+                + "(10,'teacher10','teacher','teacher','shared-teacher-token',DATE_ADD(NOW(),INTERVAL 1 HOUR),NOW())");
+
+        ResourceRequest.Checkout crossAddress = checkout(10L, "cross-role-address");
+        crossAddress.setAddressId(30L);
+        assertApi(404, () -> orderCommandService.checkout(crossAddress, request(10L, "teacher")));
+        assertEquals(0, money("teacher", 10L).compareTo(new BigDecimal("200.00")));
+
+        OrdersEntity studentOrder = orderCommandService.checkout(checkout(10L, "student-order"), request(10L, "student"));
+        assertEquals("student", studentOrder.getUserRole());
+
+        ResourceRequest.Checkout teacherBuy = checkout(10L, "teacher-order");
+        teacherBuy.setAddressId(310L);
+        OrdersEntity teacherOrder = orderCommandService.checkout(teacherBuy, request(10L, "teacher"));
+        assertEquals("teacher", teacherOrder.getUserRole());
+
+        ResourceRequest.Checkout crossRoleSelfProduct = checkout(10L, "teacher-buys-same-id-student-product");
+        crossRoleSelfProduct.setAddressId(310L);
+        crossRoleSelfProduct.setGoodId(50L);
+        orderCommandService.checkout(crossRoleSelfProduct, request(10L, "teacher"));
+
+        mockMvc.perform(get("/orders/list").header("Token", "shared-student-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(studentOrder.getId()))
+                .andExpect(jsonPath("$.data.list[0].userRole").value("student"));
+        mockMvc.perform(get("/orders/list").header("Token", "shared-teacher-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list[0].userRole").value("teacher"))
+                .andExpect(jsonPath("$.data.list[1].userRole").value("teacher"));
+        mockMvc.perform(get("/orders/detail/{id}", studentOrder.getId()).header("Token", "shared-teacher-token"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/address/detail/{id}", 30L).header("Token", "shared-teacher-token"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/cart/detail/{id}", 401L).header("Token", "shared-teacher-token"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/cart/list").header("Token", "shared-teacher-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(402L));
+        mockMvc.perform(get("/commodity/page").header("Token", "shared-teacher-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(51L));
+        mockMvc.perform(post("/commodity/update/{id}", 50L).header("Token", "shared-teacher-token"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/commodity/update/{id}", 51L).header("Token", "shared-teacher-token"))
+                .andExpect(status().isOk());
+
+        orderCommandService.changeStatus(teacherOrder.getId(), "已退款", request(999L, "student"));
+
+        assertEquals(0, money("student", 10L).compareTo(new BigDecimal("90.00")));
+        assertEquals(0, money("teacher", 10L).compareTo(new BigDecimal("190.00")));
+        assertEquals("SIMULATED_REFUND", paymentMethod(teacherOrder.getId()));
     }
 
     @ParameterizedTest
@@ -317,14 +457,22 @@ class MySqlOrderRecommendationIT {
     }
 
     private MockHttpServletRequest request(long userId) {
+        return request(userId, "student");
+    }
+
+    private MockHttpServletRequest request(long userId, String role) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(CurrentUser.USER_ID, userId);
-        request.setAttribute(CurrentUser.ROLE, "student");
+        request.setAttribute(CurrentUser.ROLE, role);
         return request;
     }
 
     private BigDecimal money(long userId) {
-        return jdbc.queryForObject("SELECT money FROM student WHERE id = ?", BigDecimal.class, userId);
+        return money("student", userId);
+    }
+
+    private BigDecimal money(String table, long userId) {
+        return jdbc.queryForObject("SELECT money FROM " + table + " WHERE id = ?", BigDecimal.class, userId);
     }
 
     private int stock() {

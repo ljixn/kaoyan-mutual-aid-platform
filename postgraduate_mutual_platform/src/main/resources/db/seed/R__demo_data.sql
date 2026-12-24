@@ -30,9 +30,9 @@ VALUES (90004, '演示教师', 'demo_teacher', '$2a$10$YPyhdZt.S2QdAX7Bl4ITBuHaX
         NULL, '保密', '讲师', 'demo_teacher@example.invalid', '00000000004', 100.00, NOW(), 90001, '1', '1')
 ON DUPLICATE KEY UPDATE account = account;
 
-INSERT INTO address (id, user_id, detail_address, user_name, phone, user_phone, is_default, created_time, del_flag)
-VALUES (90005, 90002, '示例市示例区演示路 1 号', '演示考生', '00000000002', '00000000002', '是', NOW(), '1')
-ON DUPLICATE KEY UPDATE id = id;
+INSERT INTO address (id, user_id, user_role, detail_address, user_name, phone, user_phone, is_default, created_time, del_flag)
+VALUES (90005, 90002, 'student', '示例市示例区演示路 1 号', '演示考生', '13800000002', '13800000002', '是', NOW(), '1')
+ON DUPLICATE KEY UPDATE phone = '13800000002', user_phone = '13800000002', user_role = 'student';
 
 INSERT INTO commoditycategory (id, category_name, description, status, created_time, updated_time, del_flag)
 VALUES (90006, '二手教材', '脱敏演示分类', '正常', NOW(), NOW(), '1')
@@ -53,63 +53,63 @@ INSERT INTO category (id, description, category_name, created_time, status, del_
 VALUES (90009, '脱敏演示分类', '复习经验', NOW(), '正常', '1')
 ON DUPLICATE KEY UPDATE id = id;
 
-INSERT INTO commodity (id, name, category_name, picture, price, stock, introduction, created_by, created_time, status, del_flag, result)
+INSERT INTO commodity (id, name, category_name, picture, price, stock, introduction, created_by, owner_role, created_time, status, del_flag, result)
 VALUES (90010, '演示数学复习全书', '二手教材', 'img/commodity/books/kaoyan-math-review.png', 20.00, 5,
-        '仅用于展示购买流程的虚构商品。', 90003, NOW(), '通过', '1', '演示数据')
-ON DUPLICATE KEY UPDATE id = id;
+        '仅用于展示购买流程的虚构商品。', 90003, 'student', NOW(), '通过', '1', '演示数据')
+ON DUPLICATE KEY UPDATE owner_role = 'student';
 
-INSERT INTO material (id, title, category_name, picture, content, down_num, price, stock, introduction, created_by, created_time, status, del_flag, result)
+INSERT INTO material (id, title, category_name, picture, content, down_num, price, stock, introduction, created_by, owner_role, created_time, status, del_flag, result)
 VALUES (90011, '演示英语复习提纲', '公共课资料', 'img/commodity/books/kaoyan-english-exam-analysis.png', 'demo.txt', 0, 10.00, 5,
-        '仅用于展示资料列表与推荐流程的虚构资料。', 90004, NOW(), '通过', '1', '演示数据'),
+        '仅用于展示资料列表与推荐流程的虚构资料。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90101, '演示英语阅读训练', '公共课资料', NULL, 'demo.txt', 0, 8.00, 10,
-        '合成演示资料，包含虚构的英语阅读复习安排。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的英语阅读复习安排。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90102, '演示政治原理提纲', '公共课资料', NULL, 'demo.txt', 0, 6.00, 10,
-        '合成演示资料，包含虚构的政治原理复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的政治原理复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90103, '演示公共课复习计划', '公共课资料', NULL, 'demo.txt', 0, 5.00, 10,
-        '合成演示资料，包含虚构的公共课时间规划。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的公共课时间规划。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90104, '演示高等数学基础', '数学资料', NULL, 'demo.txt', 0, 10.00, 10,
-        '合成演示资料，包含虚构的高等数学基础提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的高等数学基础提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90105, '演示线性代数整理', '数学资料', NULL, 'demo.txt', 0, 8.00, 10,
-        '合成演示资料，包含虚构的线性代数复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的线性代数复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90106, '演示概率统计笔记', '数学资料', NULL, 'demo.txt', 0, 9.00, 10,
-        '合成演示资料，包含虚构的概率统计复习笔记。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的概率统计复习笔记。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90107, '演示数学综合训练', '数学资料', NULL, 'demo.txt', 0, 12.00, 10,
-        '合成演示资料，包含虚构的数学综合训练安排。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的数学综合训练安排。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90108, '演示数据结构提纲', '计算机资料', NULL, 'demo.txt', 0, 10.00, 10,
-        '合成演示资料，包含虚构的数据结构复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的数据结构复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90109, '演示操作系统笔记', '计算机资料', NULL, 'demo.txt', 0, 9.00, 10,
-        '合成演示资料，包含虚构的操作系统复习笔记。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的操作系统复习笔记。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90110, '演示计算机网络整理', '计算机资料', NULL, 'demo.txt', 0, 8.00, 10,
-        '合成演示资料，包含虚构的计算机网络复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的计算机网络复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90111, '演示计算机组成原理', '计算机资料', NULL, 'demo.txt', 0, 10.00, 10,
-        '合成演示资料，包含虚构的计算机组成原理提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的计算机组成原理提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90112, '演示教育学基础提纲', '综合备考', NULL, 'demo.txt', 0, 7.00, 10,
-        '合成演示资料，包含虚构的教育学基础复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的教育学基础复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90113, '演示教育史复习笔记', '综合备考', NULL, 'demo.txt', 0, 8.00, 10,
-        '合成演示资料，包含虚构的教育史复习笔记。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的教育史复习笔记。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90114, '演示心理学基础整理', '综合备考', NULL, 'demo.txt', 0, 9.00, 10,
-        '合成演示资料，包含虚构的心理学基础复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的心理学基础复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90115, '演示教育研究方法', '综合备考', NULL, 'demo.txt', 0, 10.00, 10,
-        '合成演示资料，包含虚构的教育研究方法提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的教育研究方法提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90116, '演示管理学原理提纲', '综合备考', NULL, 'demo.txt', 0, 8.00, 10,
-        '合成演示资料，包含虚构的管理学原理复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的管理学原理复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90117, '演示公共管理笔记', '综合备考', NULL, 'demo.txt', 0, 9.00, 10,
-        '合成演示资料，包含虚构的公共管理复习笔记。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的公共管理复习笔记。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90118, '演示现代汉语整理', '综合备考', NULL, 'demo.txt', 0, 7.00, 10,
-        '合成演示资料，包含虚构的现代汉语复习提纲。', 90004, NOW(), '通过', '1', '演示数据'),
+        '合成演示资料，包含虚构的现代汉语复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据'),
        (90119, '演示文学理论提纲', '综合备考', NULL, 'demo.txt', 0, 8.00, 10,
-        '合成演示资料，包含虚构的文学理论复习提纲。', 90004, NOW(), '通过', '1', '演示数据')
-ON DUPLICATE KEY UPDATE id = id;
+        '合成演示资料，包含虚构的文学理论复习提纲。', 90004, 'teacher', NOW(), '通过', '1', '演示数据')
+ON DUPLICATE KEY UPDATE owner_role = 'teacher';
 
-INSERT INTO information (id, title, category_name, picture, content, click_num, created_by, created_time, status, del_flag, publish_time)
+INSERT INTO information (id, title, category_name, picture, content, click_num, created_by, owner_role, created_time, status, del_flag, publish_time)
 VALUES (90012, '演示备考规划', '备考资讯', NULL, '<p>这是一条虚构的演示资讯，用于验证页面展示。</p>', 0,
-        90001, NOW(), '正常', '1', NOW())
-ON DUPLICATE KEY UPDATE id = id;
+         90001, 'admin', NOW(), '正常', '1', NOW())
+ON DUPLICATE KEY UPDATE owner_role = 'admin';
 
-INSERT INTO experience (id, title, category_name, picture, content, store_num, click_num, created_by, created_time, publish_time, status, del_flag, result)
+INSERT INTO experience (id, title, category_name, picture, content, store_num, click_num, created_by, owner_role, created_time, publish_time, status, del_flag, result)
 VALUES (90013, '演示复习经验', '复习经验', NULL, '<p>这是一条虚构的经验分享，用于验证审核与展示。</p>', 0, 0,
-        90003, NOW(), NOW(), '通过', '1', '演示数据')
-ON DUPLICATE KEY UPDATE id = id;
+         90003, 'student', NOW(), NOW(), '通过', '1', '演示数据')
+ON DUPLICATE KEY UPDATE owner_role = 'student';
 
 INSERT INTO user_behavior (id, user_id, resource_id, resource_type, behavior_type, behavior_time, duration, weight, event_key, del_flag)
 VALUES (90014, 90002, 90011, 'material', 'view', NOW(), 60, 1.0, 'demo-initial-view', '1')

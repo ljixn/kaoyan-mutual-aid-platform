@@ -53,6 +53,7 @@ public class OrdersController {
         params = RequestQuery.sanitize(params, "orderId", "status", "goodName");
         if (!CurrentUser.isAdmin(request)) {
             order.setUserId(CurrentUser.id(request));
+            order.setUserRole(CurrentUser.role(request));
         }
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
 		PageUtils page = ordersService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params));
@@ -67,6 +68,7 @@ public class OrdersController {
         params = RequestQuery.sanitize(params, "orderId", "status", "goodName");
         if (!CurrentUser.isAdmin(request)) {
             order.setUserId(CurrentUser.id(request));
+            order.setUserRole(CurrentUser.role(request));
         }
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
 		PageUtils page = ordersService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params));
@@ -86,7 +88,7 @@ public class OrdersController {
         order.setStatus(OrderStatus.COMPLETED.label());
         Long userId = CurrentUser.id(request);
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
-        PageUtils page = ordersService.queryDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params),userId);
+        PageUtils page = ordersService.queryDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params), userId, CurrentUser.role(request));
         return R.ok().put("data", page);
     }
 
@@ -103,7 +105,7 @@ public class OrdersController {
         order.setStatus(OrderStatus.COMPLETED.label());
         Long userId = CurrentUser.id(request);
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
-        PageUtils page = ordersService.queryDeliveryMaterialPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params),userId);
+        PageUtils page = ordersService.queryDeliveryMaterialPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params), userId, CurrentUser.role(request));
         return R.ok().put("data", page);
     }
 
@@ -118,7 +120,7 @@ public class OrdersController {
     public R finishCommodityDelivery(@RequestParam Map<String, Object> params, OrdersEntity order, HttpServletRequest request){
         Long userId = CurrentUser.id(request);
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
-        PageUtils page = ordersService.queryFinishCommodityDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params),userId);
+        PageUtils page = ordersService.queryFinishCommodityDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params), userId, CurrentUser.role(request));
         return R.ok().put("data", page);
     }
 
@@ -133,7 +135,7 @@ public class OrdersController {
     public R finishMaterialDelivery(@RequestParam Map<String, Object> params, OrdersEntity order, HttpServletRequest request){
         Long userId = CurrentUser.id(request);
         EntityWrapper<OrdersEntity> ew = new EntityWrapper<OrdersEntity>();
-        PageUtils page = ordersService.queryFinishMaterialDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params),userId);
+        PageUtils page = ordersService.queryFinishMaterialDeliveryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, order), params), params), userId, CurrentUser.role(request));
         return R.ok().put("data", page);
     }
 
@@ -212,7 +214,7 @@ public class OrdersController {
             }
         }
         for (Long id : requestBody.getIds()) {
-            orderCheckoutDao.deleteOrder(id, CurrentUser.id(request));
+            orderCheckoutDao.deleteOrder(id, CurrentUser.id(request), CurrentUser.role(request));
         }
         return R.ok();
     }
@@ -220,18 +222,22 @@ public class OrdersController {
     private OrdersEntity order(Long id, HttpServletRequest request) {
         OrdersEntity order = orderCheckoutDao.findOrderById(id);
         if (order == null) throw new ApiException(404, "订单不存在");
-        if (CurrentUser.isAdmin(request) || CurrentUser.id(request).equals(order.getUserId())) {
+        if (CurrentUser.isAdmin(request) || (CurrentUser.id(request).equals(order.getUserId())
+                && CurrentUser.role(request).equals(order.getUserRole()))) {
             return order;
         }
         Long ownerId = null;
+        String ownerRole = null;
         if ("commodity".equals(order.getTableName())) {
             CommodityEntity product = commodityService.selectById(order.getGoodId());
             ownerId = product == null ? null : product.getCreatedBy();
+            ownerRole = product == null ? null : product.getOwnerRole();
         } else if ("material".equals(order.getTableName())) {
             MaterialEntity product = materialService.selectById(order.getGoodId());
             ownerId = product == null ? null : product.getCreatedBy();
+            ownerRole = product == null ? null : product.getOwnerRole();
         }
-        if (!CurrentUser.id(request).equals(ownerId)) {
+        if (!CurrentUser.id(request).equals(ownerId) || !CurrentUser.role(request).equals(ownerRole)) {
             throw new ApiException(403, "无权访问该订单");
         }
         return order;

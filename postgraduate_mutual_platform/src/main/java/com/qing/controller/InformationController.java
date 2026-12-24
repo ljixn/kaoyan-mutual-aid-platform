@@ -129,6 +129,7 @@ public class InformationController {
         information.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         information.setCreatedTime(new Date());
         information.setCreatedBy(CurrentUser.id(request));
+        information.setOwnerRole(CurrentUser.role(request));
         information.setStatus("正常");
         informationService.insert(information);
         return R.ok();

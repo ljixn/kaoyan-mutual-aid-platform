@@ -14,20 +14,20 @@ import java.util.Set;
 @Service
 public class OwnershipService {
 
-    private static final Map<String, String> OWNER_COLUMNS;
+    private static final Map<String, OwnerRule> OWNER_COLUMNS;
     private final OwnedResourceDao ownedResourceDao;
 
     static {
-        Map<String, String> columns = new HashMap<>();
-        columns.put("address", "user_id");
-        columns.put("cart", "user_id");
-        columns.put("store", "created_by");
-        columns.put("chat", "user_id");
-        columns.put("forum", "created_by");
-        columns.put("commodity", "created_by");
-        columns.put("material", "created_by");
-        columns.put("experience", "created_by");
-        columns.put("information", "created_by");
+        Map<String, OwnerRule> columns = new HashMap<>();
+        columns.put("address", new OwnerRule("user_id", "user_role"));
+        columns.put("cart", new OwnerRule("user_id", "user_role"));
+        columns.put("store", new OwnerRule("created_by", "owner_role"));
+        columns.put("chat", new OwnerRule("user_id", null));
+        columns.put("forum", new OwnerRule("created_by", "owner_role"));
+        columns.put("commodity", new OwnerRule("created_by", "owner_role"));
+        columns.put("material", new OwnerRule("created_by", "owner_role"));
+        columns.put("experience", new OwnerRule("created_by", "owner_role"));
+        columns.put("information", new OwnerRule("created_by", "owner_role"));
         OWNER_COLUMNS = Collections.unmodifiableMap(columns);
     }
 
@@ -42,11 +42,12 @@ public class OwnershipService {
         if (CurrentUser.isAdmin(request)) {
             return;
         }
-        String ownerColumn = OWNER_COLUMNS.get(tableName);
-        if (ownerColumn == null) {
+        OwnerRule rule = OWNER_COLUMNS.get(tableName);
+        if (rule == null) {
             throw new IllegalArgumentException("Unsupported owned resource");
         }
-        if (ownedResourceDao.countOwned(tableName, ownerColumn, id, CurrentUser.id(request)) != 1) {
+        if (ownedResourceDao.countOwned(tableName, rule.ownerColumn, rule.roleColumn, id,
+                CurrentUser.id(request), CurrentUser.role(request)) != 1) {
             throw new ApiException(403, "无权访问该资源");
         }
     }
@@ -74,10 +75,20 @@ public class OwnershipService {
         if (CurrentUser.isAdmin(request)) {
             return;
         }
-        String ownerColumn = OWNER_COLUMNS.get(tableName);
-        if (ownerColumn == null || ownedResourceDao.updateOwnedStatus(tableName, ownerColumn, id,
-                CurrentUser.id(request), status) != 1) {
+        OwnerRule rule = OWNER_COLUMNS.get(tableName);
+        if (rule == null || ownedResourceDao.updateOwnedStatus(tableName, rule.ownerColumn, rule.roleColumn, id,
+                CurrentUser.id(request), CurrentUser.role(request), status) != 1) {
             throw new ApiException(403, "无权修改该资源");
+        }
+    }
+
+    private static final class OwnerRule {
+        private final String ownerColumn;
+        private final String roleColumn;
+
+        private OwnerRule(String ownerColumn, String roleColumn) {
+            this.ownerColumn = ownerColumn;
+            this.roleColumn = roleColumn;
         }
     }
 }

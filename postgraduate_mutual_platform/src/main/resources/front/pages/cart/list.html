@@ -28,6 +28,7 @@
 				<table class="layui-table" lay-skin="nob">
 					<thead>
 						<tr>
+							<th>选择</th>
 							<th>商品</th>
 							<th>价格</th>
 							<th>数量</th>
@@ -37,6 +38,7 @@
 					</thead>
 					<tbody>
 						<tr v-for="(item,index) in dataList" v-bind:key="index">
+							<td><input type="radio" name="cartItem" :value="index" :checked="index === selectedIndex" @change="selectedIndex = index"></td>
 							<td style="display: flex;text-align: left;">
 								<img :src="item.picture" style="width: 100px;height: 100px;object-fit: cover;">
 								<div style="margin-left: 10px;margin-top: 10px;">
@@ -88,15 +90,13 @@
 			var vue = new Vue({
 				el: '#app',
 				data: {
-					dataList: []
+					dataList: [],
+					selectedIndex: 0
 				},
 				computed: {
 					totalPrice: function() {
-						var total = 0;
-						for (var item of this.dataList) {
-							total += item.price * item.quantity
-						}
-						return total;
+						var item = this.dataList[this.selectedIndex];
+						return item ? item.price * item.quantity : 0;
 					}
 				},
 				methods: {
@@ -127,7 +127,13 @@
 					},
 					// 购买商品	
 					buyClick() {
-						localStorage.setItem('orderGoods', JSON.stringify(this.dataList));
+						var item = this.dataList[this.selectedIndex];
+						if (!item) {
+							layui.layer.msg('请先选择一件要购买的商品', { time: 1800, icon: 5 });
+							return;
+						}
+						localStorage.setItem('orderGoods', JSON.stringify([item]));
+						localStorage.removeItem('orderIdempotency');
 						window.location.href = '../orders/confirm.html'
 					}
 				}

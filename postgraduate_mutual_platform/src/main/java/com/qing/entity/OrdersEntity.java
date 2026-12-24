@@ -54,6 +54,8 @@ public class OrdersEntity<T> implements Serializable {
 	 */
 	private Long userId;
 
+	private String userRole;
+
 	private String userName;
 
 	private String phone;

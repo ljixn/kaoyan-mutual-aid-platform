@@ -48,6 +48,7 @@ public class CartEntity<T> implements Serializable {
 	 */
 					
 	private Long userId;
+	private String userRole;
 	
 	/**
 	 * 商品id
@@ -82,6 +83,10 @@ public class CartEntity<T> implements Serializable {
 
 					
 	private String delFlag;
+
+	@JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")
+	@DateTimeFormat
+	private Date createdTime;
 	
 	
 	@JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")

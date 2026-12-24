@@ -72,8 +72,14 @@
               <el-table-column label="NDCG@K" min-width="115">
                 <template slot-scope="scope">{{ metric(scope.row.ndcg) }}</template>
               </el-table-column>
+              <el-table-column label="目录覆盖率" min-width="115">
+                <template slot-scope="scope">{{ metric(scope.row.catalogCoverage) }}</template>
+              </el-table-column>
+              <el-table-column label="计算耗时（ms/用户）" min-width="145">
+                <template slot-scope="scope">{{ latency(scope.row.averageRecommendationTimeMsPerUser) }}</template>
+              </el-table-column>
             </el-table>
-            <p class="form-tip">Precision 分母固定为 K；HitRate 表示至少命中一次的用户占比；NDCG 考虑命中位置。</p>
+            <p class="form-tip">Precision 分母固定为 K；HitRate 表示至少命中一次的用户占比；NDCG 考虑命中位置。目录覆盖率为推荐资源去重数 / 目录资源数；耗时只统计本机内存中的单用户推荐计算，不含数据库与网络，不等于生产接口延迟。</p>
           </template>
           <el-alert v-if="metrics.coldStartUsers || metrics.insufficientCandidateUsers" type="warning" :closable="false" class="boundary-alert">
             <template slot="title">
@@ -170,6 +176,7 @@ export default {
     },
     number(value) { return Number(value || 0).toLocaleString() },
     metric(value) { return Number(value || 0).toFixed(4) },
+    latency(value) { return Number(value || 0).toFixed(2) },
     formatPercent(value) { return `${Number(value || 0).toFixed(2)}%` },
     formatTime(value) { return value ? new Date(value).toLocaleString() : '暂无' }
   }

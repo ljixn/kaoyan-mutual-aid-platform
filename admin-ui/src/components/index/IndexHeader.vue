@@ -83,11 +83,18 @@
 		},
 		methods: {
 
-			onLogout() {
-				this.$storage.clearSession();
-				this.$router.replace({
-					name: "login"
-				}).catch(() => {});
+			async onLogout() {
+				const sessionTable = this.$storage.get("sessionTable");
+				try {
+					if (sessionTable) {
+						await this.$http({ url: `${sessionTable}/logout`, method: "post" });
+					}
+				} catch (error) {
+					this.$message.error("服务端会话未能撤销，令牌将在到期后失效");
+				} finally {
+					this.$storage.clearSession();
+					this.$router.replace({ name: "login" }).catch(() => {});
+				}
 			},
       onIndexTap(){
           // this.onLogout();

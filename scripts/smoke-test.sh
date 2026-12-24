@@ -15,4 +15,12 @@ login_response="$(curl --fail --silent --show-error \
 printf '%s' "$login_response" | grep -Eq '"code"[[:space:]]*:[[:space:]]*0'
 printf '%s' "$login_response" | grep -q '"token"'
 
-printf 'Smoke test passed: health, user UI, admin UI and demo login.\n'
+public_with_stale="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H 'Token: expired-smoke-token' "$BASE_URL/commodity/list")"
+[ "$public_with_stale" = "200" ] || { echo "Expected 200 for public list with stale token, got $public_with_stale"; exit 1; }
+
+protected_with_stale="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -H 'Token: expired-smoke-token' "$BASE_URL/student/session")"
+[ "$protected_with_stale" = "401" ] || { echo "Expected 401 for protected session with stale token, got $protected_with_stale"; exit 1; }
+
+printf 'Smoke test passed: health, both UIs, demo login and stale-token authorization behavior.\n'

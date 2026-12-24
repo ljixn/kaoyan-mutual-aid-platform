@@ -8,6 +8,7 @@
         <result property="orderId" column="order_id"/>
         <result property="tableName" column="table_name"/>
         <result property="userId" column="user_id"/>
+        <result property="userRole" column="user_role"/>
         <result property="userName" column="user_name"/>
         <result property="goodId" column="good_id"/>
         <result property="goodName" column="good_name"/>
@@ -39,11 +40,13 @@
         <choose>
             <when test="tableName == 'commodity'">
                 AND EXISTS (SELECT 1 FROM commodity product
-                    WHERE product.id = `order`.good_id AND product.created_by = #{sellerId})
+                    WHERE product.id = `order`.good_id AND product.created_by = #{sellerId}
+                    AND product.owner_role = #{sellerRole})
             </when>
             <when test="tableName == 'material'">
                 AND EXISTS (SELECT 1 FROM material product
-                    WHERE product.id = `order`.good_id AND product.created_by = #{sellerId})
+                    WHERE product.id = `order`.good_id AND product.created_by = #{sellerId}
+                    AND product.owner_role = #{sellerRole})
             </when>
             <otherwise>AND 1 = 0</otherwise>
         </choose>

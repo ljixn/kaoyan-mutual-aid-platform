@@ -45,6 +45,7 @@ public class AddressEntity<T> implements Serializable {
 	 */
 					
 	private Long userId;
+	private String userRole;
 	
 	/**
 	 * 地址

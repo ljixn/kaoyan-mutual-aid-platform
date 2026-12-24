@@ -63,6 +63,7 @@ public class CommodityEntity<T> implements Serializable {
     private String introduction;
 
     private Long createdBy;
+    private String ownerRole;
 
 
     @JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")

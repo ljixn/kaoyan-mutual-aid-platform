@@ -74,6 +74,7 @@ public class InformationEntity implements Serializable {
     private Date createdTime;
 
     private Long createdBy;
+    private String ownerRole;
 
     private Long updatedBy;
 

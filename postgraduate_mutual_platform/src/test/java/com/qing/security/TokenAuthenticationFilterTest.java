@@ -33,7 +33,7 @@ class TokenAuthenticationFilterTest {
     }
 
     @Test
-    void rejectsInvalidToken() throws Exception {
+    void passesInvalidTokenToAuthorizationAsAnonymous() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Token", "invalid");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -41,8 +41,9 @@ class TokenAuthenticationFilterTest {
 
         filter.doFilter(request, response, chain);
 
-        assertThat(response.getStatus()).isEqualTo(401);
-        assertThat(chain.getRequest()).isNull();
+        assertThat(chain.getRequest()).isSameAs(request);
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test

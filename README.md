@@ -50,6 +50,8 @@ mvn -f postgraduate_mutual_platform/pom.xml spring-boot:run
 
 第一次启动会执行 `src/main/resources/db/migration` 中的版本化 SQL，后续重启只执行尚未应用的新版本。不要对同一数据库手工重复执行 `database/` 下的旧补丁。
 
+`V3` 会为订单、地址、购物车及主要归属表补充角色列，使 `(用户ID, 角色)` 共同标识用户主体。旧数据会自动按账号表回填；若历史库存在学生与教师同 ID 的歧义数据行，默认优先归入 `student`，升级已有业务库前请先备份核对。
+
 另开终端启动管理端开发服务器：
 
 ```powershell
@@ -82,20 +84,30 @@ mvn -f postgraduate_mutual_platform/pom.xml test
 # 安装并启动 Docker Desktop 后：额外运行真实 MySQL Testcontainers 测试
 mvn -f postgraduate_mutual_platform/pom.xml verify
 
+# 单独运行推荐离线评估（包括固定 2,400 条交互规模样本）
+mvn -f postgraduate_mutual_platform/pom.xml -Dtest=OfflineEvaluatorTest test
+
 # 管理端代码检查及生产构建
 Set-Location admin-ui
 npm ci
 npm run lint
+npm run test:unit
 npm run build
+
+# Docker Compose 已启动时：真实浏览器登录与登出验证
+npx playwright install chromium
+npm run test:e2e
 ```
 
-Testcontainers 会临时启动一个 MySQL 容器，覆盖他人地址越权、重复下单、余额不足回滚、并发购买以及推荐冷启动/候选边界。测试结束自动清理容器，不会修改本地数据库；没有 Docker 时集成测试明确跳过，而不是伪造通过结果。
+Testcontainers 会临时启动一个 MySQL 容器（也可用 `TEST_DB_URL`、`TEST_DB_USERNAME`、`TEST_DB_PASSWORD` 显式指向隔离测试库），覆盖他人地址越权、跨角色同 ID 隔离、重复下单、资料购买行为入库、余额不足回滚、并发购买以及推荐冷启动/候选边界。测试结束自动清理容器，不会修改本地数据库；没有 Docker 且未配置测试库地址时集成测试明确跳过，而不是伪造通过结果。
 
-GitHub Actions 在 push / pull request 时执行后端测试、前端 lint 和构建，并通过 Compose 启动整套系统做 HTTP 冒烟检查。配置位于 `.github/workflows/ci.yml`，本地 compose 冒烟脚本位于 `scripts/smoke-test.sh`。
+GitHub Actions 在 push / pull request 时执行后端测试、前端 lint、单元测试和构建，并通过 Compose 启动整套系统做 HTTP 冒烟检查和真实浏览器测试。配置位于 `.github/workflows/ci.yml`，本地 compose 冒烟脚本位于 `scripts/smoke-test.sh`。
 
-本机本轮验证中，41 个后端单测通过；13 个订单/推荐场景在独立临时 MySQL 8.3 库通过，包含演示数据、推荐批次发布和卖家订单列表；管理端 lint、单元测试和生产构建通过。全新库首次建表及第二次重启、健康检查、两端页面和 demo 登录也已通过。
+Playwright 包含 5 条连真实后端的浏览器测试：管理端匿名路由拦截、管理端登录/登出与旧 Token 失效、用户端真实购买与同幂等键不重复扣款、用户端退出撤销服务端 Token、跨考生订单越权拒绝及购物车单选结算。运行时需要已启动的 Compose 演示后端（用户端默认访问 `http://localhost:8080/postgraduate`，可用 `FRONT_E2E_BASE_URL` 覆盖）。推荐评估规模测试使用固定生成的 120 名用户、240 个资源和 2,400 条交互，执行按时间切分的协同过滤与热门基线对比，并输出目录覆盖率和本机单用户推荐计算耗时。合成数据用于验证流程与可重复性，不代表线上用户效果；耗时也只适合在同一环境对比。
 
-已核验提交 `30038ba` 的 GitHub Actions 运行结果，后端测试（含真实 MySQL Testcontainers）、前端 lint 与构建、Docker Compose 启动冒烟检查三项均通过。[查看该次运行记录](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/runs/46572760153)。
+当前后端 49 个单元测试通过；18 个真实 MySQL 集成测试由 CI 的 Testcontainers（或本地 `TEST_DB_URL` 隔离库）执行；管理端 lint、CRUD 单元测试、生产构建和 5 条真实后端 Playwright 用例均已纳入自动化验证。
+
+历史核验记录：提交 `30038ba` 的 [GitHub Actions 运行](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/runs/46572760153) 曾通过当时三项检查；最新提交的真实验证结果以 README 顶部 CI 徽章及 [GitHub Actions 列表](https://github.com/ljixn/kaoyan-mutual-aid-platform/actions/workflows/ci.yml) 为准。
 
 ## 架构与核心流程
 
@@ -144,14 +156,14 @@ sequenceDiagram
 
 | 配置 | 默认值 / 说明 |
 | --- | --- |
-| `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接；生产环境必须显式设置 |
+| `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接；普通运行模式必须显式设置，Compose 演示模式提供隔离数据库配置 |
 | `MYSQL_DATABASE`、`MYSQL_ROOT_PASSWORD` | Compose 全新演示库名称与 root 密码 |
 | `CORS_ALLOWED_ORIGINS` | 允许的前端源，多个源以逗号分隔 |
 | `UPLOAD_DIR` | 上传目录，默认 `static/upload` |
 | `DEMO_RECHARGE_ENABLED` | 测试充值开关，默认 `false`，生产禁止开启 |
 | `RECOMMENDATION_TOP_K` 等 | 推荐条数、行为阈值、时间衰减和评估参数 |
 
-新密码使用 BCrypt，长度至少 8 位；历史明文密码仅用于兼容登录，修改密码后迁移。上传限制 5MB 并校验文件头，富文本经过白名单过滤。接口使用 HTTP 400/401/403/404/409/413 区分参数错误、未登录、越权、不存在、状态冲突和文件过大。
+新密码使用 BCrypt，长度至少 8 位；历史明文密码仅用于兼容登录，验证成功后会立即迁移为 BCrypt。学生、教师和管理员在各自端退出都会先请求服务端撤销 Token，再清理本地会话；受保护的登出接口不能匿名调用。订单、地址、购物车及主要归属校验同时使用用户 ID 与角色，避免跨角色分表 ID 相同时串数据。携带过期或无效 Token 访问公开浏览接口会按匿名用户处理，访问受保护接口仍返回 401。上传限制 5MB 并校验文件头，富文本经过白名单过滤。接口使用 HTTP 400/401/403/404/409/413 区分参数错误、未登录、越权、不存在、状态冲突和文件过大。
 
 ## 原项目与个人改动
 
@@ -166,4 +178,4 @@ sequenceDiagram
 
 当前尚未部署公网 Demo，也未附真实录屏，因此不提供虚构链接。可用 Docker 在本地完整演示，并按 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) 录制约 3 分钟视频。发布后可在此处补充实际 URL 和录屏文件链接。
 
-旧版 Spring Boot / Shiro 等依赖仍有历史包袱；本次没有为了“技术新”机械升级。生产部署前仍应单独规划依赖升级、真实支付、密钥管理和安全回归。
+旧版 Spring Boot / Vue 2 等技术栈仍有版本包袱；本次没有为了“技术新”机械升级。生产部署前仍应单独规划依赖升级、真实支付、密钥管理和安全回归。

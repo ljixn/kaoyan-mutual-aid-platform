@@ -49,6 +49,7 @@ public class ExperienceController {
         params = RequestQuery.sanitize(params, "title", "categoryName", "status", "createdTime");
         if(!CurrentUser.isAdmin(request)){
             experienceEntity.setCreatedBy(CurrentUser.id(request));
+            experienceEntity.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<ExperienceEntity> ew = new EntityWrapper<>();
         PageUtils page = experienceService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, experienceEntity), params), params));
@@ -112,6 +113,7 @@ public class ExperienceController {
         params = RequestQuery.sanitize(params, "title", "categoryName", "status", "createdTime");
         if(!CurrentUser.isAdmin(request)){
             experience.setCreatedBy(CurrentUser.id(request));
+            experience.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<ExperienceEntity> ew = new EntityWrapper<ExperienceEntity>();
         PageUtils page = experienceService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, experience), params), params));
@@ -159,7 +161,8 @@ public class ExperienceController {
         if (experience == null) throw new ApiException(404, "经验分享不存在");
         if ("通过".equals(experience.getStatus())) return;
         if (request.getAttribute(CurrentUser.USER_ID) == null
-                || (!CurrentUser.isAdmin(request) && !CurrentUser.id(request).equals(experience.getCreatedBy()))) {
+                || (!CurrentUser.isAdmin(request) && (!CurrentUser.id(request).equals(experience.getCreatedBy())
+                    || !CurrentUser.role(request).equals(experience.getOwnerRole())))) {
             throw new ApiException(404, "经验分享不存在");
         }
     }

@@ -8,6 +8,8 @@
 **/dist/
 **/target/
 **/run-logs/
+admin-ui/test-results/
+admin-ui/playwright-report/
 *.log
 cookie.txt
 ~$*

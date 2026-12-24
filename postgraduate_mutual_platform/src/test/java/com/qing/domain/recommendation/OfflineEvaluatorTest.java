@@ -3,7 +3,9 @@ package com.qing.domain.recommendation;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -60,8 +62,46 @@ class OfflineEvaluatorTest {
         assertEquals(0.1D, (Double) metric.get("precision"), 0.000001D);
     }
 
+    @Test
+    void evaluatesARepeatableLargerDatasetWithCoverageAndRuntimeMetrics() {
+        List<Long> catalog = new ArrayList<>();
+        for (long resourceId = 1; resourceId <= 240; resourceId++) {
+            catalog.add(resourceId);
+        }
+        List<Interaction> interactions = new ArrayList<>();
+        for (long userId = 1; userId <= 120; userId++) {
+            int interestGroup = (int) ((userId - 1) % 4);
+            int offset = (int) (userId * 7 % 60);
+            for (int round = 0; round < 20; round++) {
+                long resourceId = interestGroup * 60L + (round + offset) % 60 + 1;
+                interactions.add(interaction(userId, resourceId, round));
+            }
+        }
+
+        Map<String, Object> report = new OfflineEvaluator().evaluate(interactions, catalog,
+                10, 30D, 3, true).toMap();
+
+        assertTrue((Boolean) report.get("available"));
+        assertEquals(1920, report.get("trainingInteractions"));
+        assertEquals(480, report.get("testInteractions"));
+        assertEquals(120, report.get("evaluatedUsers"));
+        assertScaleMetrics(report, "collaborative");
+        assertScaleMetrics(report, "popular");
+    }
+
     private Interaction interaction(Long userId, Long resourceId, int day) {
-        return new Interaction(userId, resourceId, new java.util.Date(day * 86400000L), 1D);
+        return new Interaction(userId, resourceId, new Date(day * 86400000L), 1D);
+    }
+
+    private void assertScaleMetrics(Map<String, Object> report, String model) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> metric = (Map<String, Object>) report.get(model);
+        assertEquals(240, metric.get("catalogSize"));
+        assertTrue((Integer) metric.get("uniqueRecommendedItems") > 0);
+        assertTrue((Double) metric.get("catalogCoverage") > 0D);
+        assertTrue((Double) metric.get("catalogCoverage") <= 1D);
+        assertTrue((Double) metric.get("recommendationTimeMs") >= 0D);
+        assertTrue((Double) metric.get("averageRecommendationTimeMsPerUser") >= 0D);
     }
 
     private void assertMetric(Map<String, Object> report, String model, double precision,

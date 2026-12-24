@@ -45,6 +45,7 @@ public class StoreEntity<T> implements Serializable {
 	 */
 					
 	private Long createdBy;
+	private String ownerRole;
 	
 	/**
 	 * 收藏id

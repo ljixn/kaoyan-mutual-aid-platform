@@ -136,6 +136,7 @@ public class ForumController {
         forum.setTitle(requestBody.getTitle());
         forum.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         forum.setCreatedBy(CurrentUser.id(request));
+        forum.setOwnerRole(CurrentUser.role(request));
         String sessionTable = CurrentUser.role(request);
         if(sessionTable.equals("student")){
             StudentEntity student = studentService.selectById(forum.getCreatedBy());
@@ -220,6 +221,7 @@ public class ForumController {
         params = RequestQuery.sanitize(params, "title", "parentId", "status", "createdTime", "add_time");
         if (!CurrentUser.isAdmin(request)) {
             forum.setCreatedBy(CurrentUser.id(request));
+            forum.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<ForumEntity> ew = new EntityWrapper<ForumEntity>();
         PageUtils page = forumService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, forum), params), params));
@@ -234,6 +236,7 @@ public class ForumController {
         params = RequestQuery.sanitize(params, "title", "parentId", "status", "createdTime", "add_time");
         if(!CurrentUser.isAdmin(request)){
             forum.setCreatedBy(CurrentUser.id(request));
+            forum.setOwnerRole(CurrentUser.role(request));
         }
         EntityWrapper<ForumEntity> ew = new EntityWrapper<ForumEntity>();
         PageUtils page = forumService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, forum), params), params));
@@ -263,6 +266,7 @@ public class ForumController {
         forum.setId(new Date().getTime()+new Double(Math.floor(Math.random()*1000)).longValue());
         forum.setCreatedTime(new Date());
         forum.setCreatedBy(CurrentUser.id(request));
+        forum.setOwnerRole(CurrentUser.role(request));
         forum.setUserName(userName(forum.getCreatedBy(), request));
         if (forum.getStatus() == null) {
             forum.setStatus("1");

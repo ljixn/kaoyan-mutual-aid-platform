@@ -18,6 +18,7 @@ public interface OrdersDao extends BaseMapper<OrdersEntity> {
 
     List<OrdersView> selectSellerCompletedOrders(Pagination page, @Param("tableName") String tableName,
                                                @Param("sellerId") Long sellerId,
+                                               @Param("sellerRole") String sellerRole,
                                                @Param("ew") Wrapper<OrdersEntity> wrapper);
 
 }

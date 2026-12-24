@@ -54,8 +54,11 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
         TokenEntity tokenEntity = tokenService.getTokenEntity(token.trim());
         if (tokenEntity == null || !ALLOWED_ROLES.contains(tokenEntity.getRole())) {
             SecurityContextHolder.clearContext();
-            responseWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED,
-                    R.error(401, "登录已过期，请重新登录"));
+            request.removeAttribute(CurrentUser.USER_ID);
+            request.removeAttribute(CurrentUser.ROLE);
+            request.removeAttribute(CurrentUser.SESSION_TABLE);
+            // 交给后续 Spring Security 授权规则判断：公开接口按匿名放行，受保护接口仍返回 401。
+            chain.doFilter(request, response);
             return;
         }
 
